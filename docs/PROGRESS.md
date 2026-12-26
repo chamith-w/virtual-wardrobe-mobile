@@ -153,7 +153,7 @@ Built across `1083fb1` (closet flow and item actions), `ef60baa` (AnimatedPressa
 - **Plan for a day:** a `DatePickerSheet` with Today, Tomorrow, In 2 days, a week and 2 weeks. It writes `planned_outfits` (one outfit per day, replacing and naming the one it replaced), so plans show in the Planner tab now. Phase 6 builds the calendar on top. Deleting an outfit drops its upcoming plans, and past wear logs keep it.
 - **Elsewhere:** item detail's "In N outfits" row shows the same thumbnails. The Planner hides plans for deleted outfits. `samplePixels` now returns its dimensions.
 - **Tests (349):** normalised ↔ canvas round trips, hit testing (rotation, 44pt minimum), the handle, rotation settling, snap detection (centre lines, centres, edges, nearest wins), placement, the content frame, z-order (renumbering, one step, the ends, add and remove), the undo stack, shuffle (locks, availability, roles, no duplicates, harmony, starter outfits), opaque bounds, save defaults and copy names, list filters and plan copy.
-- **Checked in the iOS Simulator** (iPhone 17 Pro, deep links): a new board, an empty board, a preloaded board and a seeded outfit reopened with its layout all render. Item detail rendered three seeded snapshots in the background and wrote them (600 × 703, transparent). Touch couldn't be driven in the headless Simulator, so **drags, pinch, rotate, snapping, the trash, tray drag, shuffle, saving, the list's cards and the long-press menu were not exercised by hand.** Android is still unbuilt.
+- **Checked in the iOS Simulator** (iPhone 17 Pro, deep links): a new board, an empty board, a preloaded board and a seeded outfit reopened with its layout all render. Item detail rendered three seeded snapshots in the background and wrote them (600 × 703, transparent). Touch couldn't be driven in the headless Simulator, so **drags, pinch, rotate, snapping, the trash, tray drag, shuffle, saving, the list's cards and the long-press menu were not exercised by hand.** Android had not been built at this point (see open question 4).
 
 ## Phase 6: what exists
 
@@ -332,7 +332,7 @@ Built across `1083fb1` (closet flow and item actions), `ef60baa` (AnimatedPressa
 1. **Real garment photos:** the owner plans to upload cutouts and photos. They can now go through the add flow, or replace the placeholders in `assets/seed/` (keep the slugs; originals go in `assets/seed/originals/<slug>.jpg`).
 2. **Archived pieces** leave every view. Where should they be listed and restored from? Proposal: Me → Insights or a "Donated & sold" list in phase 7.
 3. **Closet tap:** it opens the quick sheet first (as the prototype does) rather than going straight to detail. Say if you'd rather skip the sheet.
-4. **Android is untested.** This machine has no Android SDK, so the Kotlin side of `modules/subject-segmentation` has never been compiled. The first `npm run android` is its first build; expect a fix or two there.
+4. **Android builds but is untested.** The first debug build (arm64, 27 December 2026) succeeded, including the Kotlin side of `modules/subject-segmentation`. No run on a phone or emulator is recorded yet. Check background removal first, including the ML Kit model download on first use.
 5. **A category classifier** could plug into `setGarmentClassifier` later (an on-device image-labelling model, or a server). Worth it?
 6. **Strictness of the transition table** (decision 39): for example, a piece in the wash can't be marked as lent. Say if any refusal gets in the way.
 7. **Reminder hours:** lend reminders fire at 10:00 and the plan reminder at 20:00. Would you rather pick the times?
@@ -340,7 +340,7 @@ Built across `1083fb1` (closet flow and item actions), `ef60baa` (AnimatedPressa
    - **Phase 5:** drag, pinch, rotate, the handle, snapping, the trash, dragging from the tray and the save flow.
    - **Phase 6:** Wear this, Logged (undo), Shuffle, Edit, the carousel snapping, the Planner dock drag onto days, Suggest, the log sheet and its piece picker, and the selfie camera.
 
-   These have only been checked in code and unit tests. Please try them on a phone, and on Android when it's built (the "smooth on mid-range Android" check is still open).
+   These have only been checked in code and unit tests. Please try them on an iPhone and on Android, which now builds (the "smooth on mid-range Android" check is still open).
 
 9. **Snapshot shadows in dark mode:** they carry the light theme's warm shadow, which is subtle on the dark tint. Rendering a second, dark version is easy if you'd rather have it.
 10. **Suggestion feel:** the bands (hot from 25°, cold below 12°) and the weights in `suggestions/config.ts` are tuned on the demo wardrobe. With your own clothes, say if a look feels off (too many forgotten pieces, layers when it's warm), and it's a config change.
