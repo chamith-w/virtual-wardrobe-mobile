@@ -37,6 +37,7 @@ export function EditItemScreen({ id }: { id: string }) {
 
   return (
     <DetailsScreen
+      asModal
       title="Edit piece"
       leading={{ icon: X, label: 'Close without saving', onPress: () => router.back() }}
       draft={current}

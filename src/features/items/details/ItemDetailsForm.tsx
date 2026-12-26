@@ -1,8 +1,8 @@
 import { ChevronRight, Plus, X } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { ScrollView, TextInput, View, type TextInputProps } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 
-import { AnimatedPressable, Chip, Cutout, Swatch, Text } from '@/components/ui';
+import { AnimatedPressable, Chip, Cutout, Field, Swatch, Text } from '@/components/ui';
 import type { ItemColor } from '@/db/schema';
 import {
   CATEGORIES,
@@ -51,50 +51,6 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 
 function Wrap({ children }: { children: ReactNode }) {
   return <View className="flex-row flex-wrap gap-2">{children}</View>;
-}
-
-function Field({
-  label,
-  error,
-  trailing,
-  style,
-  ...input
-}: TextInputProps & { label: string; error?: string; trailing?: ReactNode }) {
-  const { colors } = useTheme();
-  return (
-    <View className="flex-1 gap-2">
-      <Text variant="eyebrow">{label}</Text>
-      <View
-        className="flex-row items-center rounded-[14px] bg-surface-tinted"
-        style={error ? { borderWidth: 1.5, borderColor: colors.danger } : undefined}
-      >
-        <TextInput
-          placeholderTextColor={colors.muted}
-          selectionColor={colors.accent}
-          accessibilityLabel={label}
-          maxFontSizeMultiplier={1.5}
-          style={[
-            {
-              flex: 1,
-              minHeight: 48,
-              paddingHorizontal: 14,
-              fontFamily: fontFamily.sansMedium,
-              fontSize: 15,
-              color: colors.ink,
-            },
-            style,
-          ]}
-          {...input}
-        />
-        {trailing}
-      </View>
-      {error ? (
-        <Text variant="caption" tone="danger">
-          {error}
-        </Text>
-      ) : null}
-    </View>
-  );
 }
 
 /** Year chips, then month chips (future months are off): "Aug 2025", or "Not sure". */

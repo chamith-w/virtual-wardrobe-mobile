@@ -38,6 +38,8 @@ export type AddAction =
   | { type: 'details' }
   | { type: 'back' }
   | { type: 'saved'; piece: SavedPiece }
+  /** Saved somewhere other than the wardrobe (the wishlist): straight on to the next photo. */
+  | { type: 'wished' }
   | { type: 'next' }
   | { type: 'again' };
 
@@ -63,6 +65,8 @@ export function addFlow(state: AddState, action: AddAction): AddState {
       return state.step === 'details' ? { ...state, step: 'cutout' } : state;
     case 'saved':
       return state.step === 'details' ? { ...state, step: 'saved', saved: [...state.saved, action.piece] } : state;
+    case 'wished':
+      return state.step === 'details' ? advance(state) : state;
     case 'next':
       return state.step === 'saved' ? advance(state) : state;
     case 'again':

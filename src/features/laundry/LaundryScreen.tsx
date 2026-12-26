@@ -1,11 +1,9 @@
-import { router } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { IconButton, Segmented, Skeleton, Text } from '@/components/ui';
+import { BackHeader, Segmented, Skeleton } from '@/components/ui';
 import { useZones } from '@/features/wardrobe/useWardrobeData';
 import { useMotionReduced } from '@/theme/motion';
 
@@ -39,16 +37,9 @@ export function LaundryScreen({ initialTab }: { initialTab: LaundryTabKey }) {
   const { data: zones } = useZones();
   const zoneTypeOf = (zoneId: string | null) => zones.find((z) => z.id === zoneId)?.type;
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/me'));
-
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top + 8 }}>
-      <View className="flex-row items-center gap-3 px-4">
-        <IconButton icon={ChevronLeft} accessibilityLabel="Back" onPress={back} />
-        <Text variant="display2" style={{ fontSize: 30, lineHeight: 34 }} accessibilityRole="header">
-          Laundry & lent
-        </Text>
-      </View>
+      <BackHeader title="Laundry & lent" />
       <View className="mt-4 px-5">
         <Segmented<LaundryTabKey>
           accessibilityLabel="Section"

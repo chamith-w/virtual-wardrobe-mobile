@@ -1,7 +1,7 @@
 import { addDays, toDayKey } from '@/lib/dates';
 
 import { daytimeFeelsLike, isStale, snapshotForDay, updatedAgo } from './forecast';
-import { parseCities, parseCurrent, parseDaily } from './openMeteo';
+import { parseCities, parseCurrent, parseDaily, withinForecast } from './openMeteo';
 import { forecastMatches } from './store';
 import type { Forecast } from './types';
 import { celsiusToFahrenheit, formatTemp, inUnit } from './units';
@@ -160,5 +160,22 @@ describe('reading the cache', () => {
     expect(forecastMatches({ kind: 'city', name: 'Porto', latitude: 41.1, longitude: -8.6 }, forecast)).toBe(false);
     expect(forecastMatches({ kind: 'device' }, forecast)).toBe(false);
     expect(forecastMatches(null, forecast)).toBe(false);
+  });
+});
+
+describe('the forecast window', () => {
+  it('ends 15 days after today in UTC, not on the phone', () => {
+    // 27 December, 04:00 in Colombo, is still the 26th in UTC.
+    const early = new Date('2026-12-26T22:30:00Z');
+    expect(withinForecast('2027-01-07', '2027-01-11', early)).toEqual({ from: '2027-01-07', to: '2027-01-10' });
+    const later = new Date('2026-12-27T00:30:00Z');
+    expect(withinForecast('2027-01-07', '2027-01-11', later)).toEqual({ from: '2027-01-07', to: '2027-01-11' });
+  });
+
+  it('starts a week back, and is null when none of the range is covered', () => {
+    const now = new Date('2026-12-27T12:00:00Z');
+    expect(withinForecast('2026-12-01', '2026-12-28', now)).toEqual({ from: '2026-12-20', to: '2026-12-28' });
+    expect(withinForecast('2027-01-12', '2027-01-14', now)).toBeNull();
+    expect(withinForecast('2026-11-01', '2026-11-05', now)).toBeNull();
   });
 });

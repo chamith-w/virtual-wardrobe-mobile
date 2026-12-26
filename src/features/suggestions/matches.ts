@@ -15,7 +15,7 @@ export { colorHarmony };
 type Role = (typeof CATEGORY_ROLE)[Category];
 
 /** Which roles complete an outfit around a given role. */
-const PAIRS_WITH: Record<Role, Role[]> = {
+export const PAIRS_WITH: Record<Role, Role[]> = {
   top: ['bottom', 'layer', 'shoes', 'accessory'],
   bottom: ['top', 'layer', 'shoes', 'accessory'],
   one_piece: ['layer', 'shoes', 'accessory'],

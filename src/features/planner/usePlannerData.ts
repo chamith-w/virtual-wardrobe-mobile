@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, isNull, lte, sum } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { useLiveData } from '@/db/live';
@@ -6,14 +6,13 @@ import {
   items,
   outfits,
   plannedOutfits,
-  tripItems,
-  trips,
   wearLogItems,
   wearLogs,
   type ItemColor,
   type WeatherSnapshot,
 } from '@/db/schema';
 import type { Category, ItemStatus } from '@/features/items/catalog';
+import { useTrips, type TripWithProgress } from '@/features/packing/usePacking';
 import type { DayKey } from '@/lib/dates';
 
 export type PlanRow = { id: string; date: DayKey; outfitId: string };
@@ -125,49 +124,10 @@ export function useLogs(from: DayKey, to: DayKey) {
   return { logs: data, loaded };
 }
 
-export type TripSummary = {
-  id: string;
-  name: string;
-  destination: string;
-  startDate: DayKey;
-  endDate: DayKey;
-  /** Packing-list lines, counting quantities. */
-  total: number;
-  packed: number;
-};
+export type TripSummary = TripWithProgress;
 
 /** Trips that haven't ended yet, soonest first, with how much is packed. */
 export function useUpcomingTrips(today: DayKey) {
-  return useLiveData(
-    async () => {
-      const list = await db
-        .select({
-          id: trips.id,
-          name: trips.name,
-          destination: trips.destination,
-          startDate: trips.startDate,
-          endDate: trips.endDate,
-        })
-        .from(trips)
-        .where(and(isNull(trips.deletedAt), gte(trips.endDate, today)))
-        .orderBy(asc(trips.startDate));
-      const counts = await db
-        .select({ tripId: tripItems.tripId, packed: tripItems.packed, n: count(), qty: sum(tripItems.quantity) })
-        .from(tripItems)
-        .where(isNull(tripItems.deletedAt))
-        .groupBy(tripItems.tripId, tripItems.packed);
-      return list.map((t): TripSummary => {
-        const rows = counts.filter((c) => c.tripId === t.id);
-        const qty = (r: (typeof rows)[number]) => Number(r.qty ?? r.n);
-        return {
-          ...t,
-          total: rows.reduce((s, r) => s + qty(r), 0),
-          packed: rows.filter((r) => r.packed).reduce((s, r) => s + qty(r), 0),
-        };
-      });
-    },
-    [trips, tripItems],
-    [today],
-    [] as TripSummary[],
-  );
+  const { data, loaded } = useTrips();
+  return { data: data.filter((t) => t.endDate >= today), loaded };
 }

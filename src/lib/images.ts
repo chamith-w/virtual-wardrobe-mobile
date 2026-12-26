@@ -4,8 +4,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 /**
  * Garment images live in the app's documents directory — never in SQLite.
  * Layout: documents/items/<itemId>/{original,cutout,thumb}.<ext>, outfit
- * snapshots as documents/outfits/<outfitId>-<version>.png, and wear-log
- * selfies as documents/logs/<photoId>.jpg.
+ * snapshots as documents/outfits/<outfitId>-<version>.png, wear-log selfies as
+ * documents/logs/<photoId>.jpg, and wishes as documents/wishlist/<id>/ with
+ * the same three files as an item (demo wishes are a single thumb).
  */
 export const itemsRoot = () => new Directory(Paths.document, 'items');
 export const wishlistRoot = () => new Directory(Paths.document, 'wishlist');
@@ -14,6 +15,12 @@ export const logsRoot = () => new Directory(Paths.document, 'logs');
 
 export function itemDir(itemId: string): Directory {
   const dir = new Directory(itemsRoot(), itemId);
+  dir.create({ intermediates: true, idempotent: true });
+  return dir;
+}
+
+export function wishDir(wishId: string): Directory {
+  const dir = new Directory(wishlistRoot(), wishId);
   dir.create({ intermediates: true, idempotent: true });
   return dir;
 }

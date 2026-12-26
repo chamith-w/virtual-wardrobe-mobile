@@ -66,6 +66,7 @@ docs/                    spec, design notes, prototypes, progress log
 - Shared values: use `.get()` / `.set()` (required with the React Compiler). Don't touch shared values during render; do it in effects or handlers.
 - Always honour `useMotionReduced()`: replace physics and 3D with short fades.
 - Haptics go through `haptics.<moment>()` in `src/lib/haptics.ts` (itemAdded, outfitSaved, statusChanged, dropSuccess, declutterSwipe…).
+- A `presentation: 'modal'` page wraps itself in its own `BottomSheetModalProvider` (on iOS its sheets otherwise open behind it) and takes its top padding from `useModalInset()`.
 - Loading uses `Skeleton` shimmers (never spinners). Empty screens use `EmptyState` with an illustration and a call to action.
 
 **Data**

@@ -23,7 +23,7 @@ export function TripCard({ trip, today, onPress }: { trip: TripSummary; today: D
   return (
     <AnimatedPressable
       accessibilityLabel={`${trip.name}, ${when}. ${trip.packed} of ${trip.total} packed`}
-      accessibilityHint="Opens the trip in the planner"
+      accessibilityHint="Opens the packing list"
       onPress={onPress}
       scaleTo={0.98}
       className="flex-row items-center gap-3.5 rounded-[24px] border border-line bg-surface px-4 py-3.5"

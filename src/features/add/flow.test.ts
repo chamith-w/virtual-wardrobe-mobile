@@ -58,4 +58,12 @@ describe('addFlow', () => {
     expect(addFlow(cutout, { type: 'saved', piece: piece('a') })).toBe(cutout);
     expect(addFlow(cutout, { type: 'next' })).toBe(cutout);
   });
+
+  it('adds a batch to the wishlist without stopping at the wardrobe', () => {
+    let state = run([{ type: 'captured', shots: [shot('a'), shot('b')] }, { type: 'details' }, { type: 'wished' }]);
+    expect(state).toMatchObject({ step: 'cutout', index: 1, saved: [] });
+    state = run([{ type: 'details' }, { type: 'wished' }], state);
+    expect(state).toMatchObject({ step: 'capture', shots: [] });
+    expect(addFlow(state, { type: 'wished' })).toBe(state);
+  });
 });

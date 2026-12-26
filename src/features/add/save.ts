@@ -1,10 +1,9 @@
-import { isNull } from 'drizzle-orm';
-import { File } from 'expo-file-system';
+import { File, type Directory } from 'expo-file-system';
 
 import { db } from '@/db/client';
-import { wardrobes, zones } from '@/db/schema';
+import type { Category } from '@/features/items/catalog';
 import type { DraftFields } from '@/features/items/details/draft';
-import { createItem } from '@/features/items/mutations';
+import { createItem, placementContext } from '@/features/items/mutations';
 import { wardrobeForNewPiece, zoneFor } from '@/features/items/placement';
 import { haptics } from '@/lib/haptics';
 import { newId } from '@/lib/ids';
@@ -30,51 +29,46 @@ async function moveInto(uri: string, dest: File) {
   await new File(uri).move(dest);
 }
 
-/**
- * Writes the piece's images to documents/items/<id>/ (original JPEG, ~1200px
- * cutout and ~400px thumb as WebP with alpha), then inserts it into its
- * category's default zone in the wardrobe on show.
- */
-export async function saveNewPiece(input: SaveInput): Promise<SavedPiece> {
-  const allWardrobes = db
-    .select({ id: wardrobes.id, icon: wardrobes.icon, sortOrder: wardrobes.sortOrder })
-    .from(wardrobes)
-    .where(isNull(wardrobes.deletedAt))
-    .all();
-  const allZones = db
-    .select({ id: zones.id, wardrobeId: zones.wardrobeId, type: zones.type, sortOrder: zones.sortOrder })
-    .from(zones)
-    .where(isNull(zones.deletedAt))
-    .all();
-  const wardrobe = wardrobeForNewPiece(allWardrobes, useSession.getState().activeWardrobeId);
-  if (!wardrobe) throw new Error('There is no wardrobe to hang it in');
-  const zoneId = zoneFor(allZones, wardrobe.id, input.fields.category);
+export type PieceImages = { originalUri: string; cutoutUri: string; thumbUri: string };
 
+/**
+ * Writes a piece's images into `dir`: the original JPEG, a ~1200px cutout and
+ * a ~400px thumb as WebP with alpha.
+ */
+export async function writePieceImages(
+  dir: Directory,
+  input: Pick<SaveInput, 'photo' | 'cutout' | 'keepOriginal'>,
+): Promise<PieceImages> {
+  const original = new File(dir, ITEM_IMAGE_FILES.original);
+  if (original.exists) original.delete();
+  await new File(input.photo.uri).copy(original);
+
+  const source = input.keepOriginal || !input.cutout ? input.photo.uri : input.cutout.cutoutUri;
+  const cutout = new File(dir, ITEM_IMAGE_FILES.cutout);
+  const thumb = new File(dir, ITEM_IMAGE_FILES.thumb);
+  await moveInto(await renderWebp(source, CUTOUT_SIDE, 0.9), cutout);
+  await moveInto(await renderWebp(source, THUMB_SIDE, 0.86), thumb);
+  return { originalUri: original.uri, cutoutUri: cutout.uri, thumbUri: thumb.uri };
+}
+
+/** Where a new piece hangs: its category's default zone in the wardrobe on show. */
+export function spotForNewPiece(category: Category): { wardrobeId: string; zoneId: string | null } {
+  const { wardrobes, zones } = placementContext(db);
+  const wardrobe = wardrobeForNewPiece(wardrobes, useSession.getState().activeWardrobeId);
+  if (!wardrobe) throw new Error('There is no wardrobe to hang it in');
+  return { wardrobeId: wardrobe.id, zoneId: zoneFor(zones, wardrobe.id, category) };
+}
+
+/** Saves a new piece from the add flow: its images under documents/items/<id>/, then its row. */
+export async function saveNewPiece(input: SaveInput): Promise<SavedPiece> {
+  const spot = spotForNewPiece(input.fields.category);
   const id = newId();
   const dir = itemDir(id);
   try {
-    const original = new File(dir, ITEM_IMAGE_FILES.original);
-    if (original.exists) original.delete();
-    await new File(input.photo.uri).copy(original);
-
-    const source = input.keepOriginal || !input.cutout ? input.photo.uri : input.cutout.cutoutUri;
-    const cutout = new File(dir, ITEM_IMAGE_FILES.cutout);
-    const thumb = new File(dir, ITEM_IMAGE_FILES.thumb);
-    await moveInto(await renderWebp(source, CUTOUT_SIDE, 0.9), cutout);
-    await moveInto(await renderWebp(source, THUMB_SIDE, 0.86), thumb);
-
-    createItem({
-      id,
-      wardrobeId: wardrobe.id,
-      zoneId,
-      ...input.fields,
-      originalUri: original.uri,
-      cutoutUri: cutout.uri,
-      thumbUri: thumb.uri,
-      status: 'in_wardrobe',
-    });
+    const images = await writePieceImages(dir, input);
+    createItem({ id, ...spot, ...input.fields, ...images, status: 'in_wardrobe' });
     haptics.itemAdded();
-    return { id, name: input.fields.name, thumbUri: thumb.uri, wardrobeId: wardrobe.id, zoneId };
+    return { id, name: input.fields.name, thumbUri: images.thumbUri, ...spot };
   } catch (error) {
     // Leave nothing half-saved behind.
     if (dir.exists) dir.delete();

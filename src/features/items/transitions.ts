@@ -4,11 +4,14 @@
  * here first, so the rules and their side effects live in one place.
  * Pure — safe to import from tests.
  */
+import { snoozeUntil } from '@/features/declutter/queue';
+
 import type { ItemStatus } from './catalog';
 import {
   applyStatus,
   firstStorageWardrobe,
   homeWardrobe,
+  isStorageWardrobe,
   moveToWardrobe,
   statusInWardrobe,
   type PlacedItem,
@@ -17,7 +20,7 @@ import {
   type ZoneLite,
   zoneFor,
 } from './placement';
-import type { StatusExtra } from './status';
+import { statusFields, type StatusExtra } from './status';
 
 /**
  * Why a move is refused:
@@ -77,11 +80,13 @@ export function refusalMessage(
 
 export type PlacementContext = { wardrobes: readonly WardrobeLite[]; zones: readonly ZoneLite[] };
 
+/** What a plan writes: only the columns that change. */
+export type StatusPatch = Partial<PlacementPatch> & { snoozedUntil?: Date };
+
 export type StatusPlan =
   | {
       ok: true;
-      /** Only the columns that change. */
-      patch: Partial<PlacementPatch>;
+      patch: StatusPatch;
       /** The piece left "lent": its reminder notification must go. */
       cancelReminder: boolean;
     }
@@ -99,10 +104,12 @@ function changedFields(item: PlacedItem, patch: PlacementPatch): Partial<Placeme
   return out;
 }
 
-function planned(item: PlacedItem, patch: PlacementPatch): StatusPlan {
+function planned(item: PlacedItem, patch: PlacementPatch, now: Date): StatusPlan {
+  // A coat that comes out of storage hasn't been forgotten: it gets a fresh 90 days before Declutter asks.
+  const unpacked = item.status === 'storage' && patch.status !== 'storage' && patch.status !== 'archived';
   return {
     ok: true,
-    patch: changedFields(item, patch),
+    patch: { ...changedFields(item, patch), ...(unpacked ? { snoozedUntil: snoozeUntil(now) } : null) },
     cancelReminder: item.status === 'lent' && patch.status !== 'lent',
   };
 }
@@ -118,7 +125,7 @@ export function planStatus(
   const refusal = transitionRefusal(item.status, next, extra);
   if (refusal) return { ok: false, refusal };
   if (next === 'storage' && !firstStorageWardrobe(ctx.wardrobes)) return { ok: false, refusal: 'no_storage' };
-  return planned(item, applyStatus(item, next, ctx.wardrobes, ctx.zones, now, extra));
+  return planned(item, applyStatus(item, next, ctx.wardrobes, ctx.zones, now, extra), now);
 }
 
 /** Plans a move to another wardrobe; entering or leaving storage changes status, so it obeys the table too. */
@@ -131,18 +138,38 @@ export function planMove(item: PlacedItem, wardrobeId: string, ctx: PlacementCon
     const refusal = transitionRefusal(item.status, next);
     if (refusal) return { ok: false, refusal };
   }
-  return planned(item, moveToWardrobe(item, wardrobeId, ctx.wardrobes, ctx.zones, now));
+  return planned(item, moveToWardrobe(item, wardrobeId, ctx.wardrobes, ctx.zones, now), now);
+}
+
+/**
+ * Bringing an archived piece back is the one way out of "archived", so it has
+ * its own plan rather than a row in the table. It returns to the wardrobe it
+ * left (or home, if that's gone), stored if that one is storage.
+ */
+export function planRestore(item: PlacedItem, ctx: PlacementContext, now: Date): StatusPlan {
+  if (item.status !== 'archived') return { ok: false, refusal: 'unchanged' };
+  const wardrobe = ctx.wardrobes.find((w) => w.id === item.wardrobeId) ?? homeWardrobe(ctx.wardrobes);
+  if (!wardrobe) return { ok: false, refusal: 'unchanged' };
+  const kept = ctx.zones.find((z) => z.id === item.zoneId && z.wardrobeId === wardrobe.id);
+  const patch: PlacementPatch = {
+    wardrobeId: wardrobe.id,
+    zoneId: kept?.id ?? zoneFor(ctx.zones, wardrobe.id, item.category),
+    ...statusFields(item, isStorageWardrobe(wardrobe) ? 'storage' : 'in_wardrobe', now),
+    archivedReason: null,
+    archivedNote: null,
+  };
+  return { ok: true, patch, cancelReminder: false };
 }
 
 export type BatchPlan = {
   /** One entry per distinct patch, so identical changes share a single UPDATE. */
-  updates: { ids: string[]; patch: Partial<PlacementPatch> }[];
+  updates: { ids: string[]; patch: StatusPatch }[];
   refused: { id: string; refusal: Refusal }[];
   /** Ids whose lend reminder must be cancelled. */
   cancelReminders: string[];
 };
 
-function patchKey(patch: Partial<PlacementPatch>): string {
+function patchKey(patch: StatusPatch): string {
   return JSON.stringify(
     Object.entries(patch)
       .sort(([a], [b]) => a.localeCompare(b))
@@ -158,7 +185,7 @@ export function planBatch(
   items: readonly (PlacedItem & { id: string })[],
   plan: (item: PlacedItem) => StatusPlan,
 ): BatchPlan {
-  const groups = new Map<string, { ids: string[]; patch: Partial<PlacementPatch> }>();
+  const groups = new Map<string, { ids: string[]; patch: StatusPatch }>();
   const refused: BatchPlan['refused'] = [];
   const cancelReminders: string[] = [];
   for (const item of items) {

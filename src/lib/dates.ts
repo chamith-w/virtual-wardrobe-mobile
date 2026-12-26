@@ -64,6 +64,11 @@ export function formatLongDay(date: Date, locale?: string): string {
   return date.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
+/** "5 October 2026" in the device locale. */
+export function formatFullDay(date: Date, locale?: string): string {
+  return date.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 export function greetingFor(date: Date): string {
   const h = date.getHours();
   if (h < 5) return 'Good evening';

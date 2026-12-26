@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Button, Text } from '@/components/ui';
+import { finishInterruptedImport } from '@/features/backup/importBackup';
 
 import { db } from './client';
 import migrations from './migrations/migrations';
@@ -12,8 +13,8 @@ import { hasAnyWardrobe, seedDemoWardrobe } from './seed';
 type Status = 'migrating' | 'seeding' | 'ready' | 'error';
 
 /**
- * Runs migrations, re-points stored images if the app's container moved, then
- * loads the demo wardrobe on first launch. Children render only once the
+ * Runs migrations, settles an import that was cut short, re-points stored
+ * images if the app's container moved, then loads the demo wardrobe on first launch. Children render only once the
  * database is ready; until then the splash stays up.
  *
  * Phase 1 auto-seeds so every screen has data. Once onboarding exists it will
@@ -31,6 +32,7 @@ export function DatabaseGate({ children, onReady }: { children: ReactNode; onRea
     (async () => {
       try {
         setStatus('seeding');
+        await finishInterruptedImport();
         repairImageUris();
         if (!(await hasAnyWardrobe())) await seedDemoWardrobe();
         if (!cancelled) setStatus('ready');

@@ -13,6 +13,7 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { ToastHost } from '@/components/ui';
 import { DatabaseGate } from '@/db/DatabaseGate';
 import { openItem } from '@/features/items/openItem';
+import { useAfterImport } from '@/features/backup/useAfterImport';
 import { usePlanReminderSync } from '@/features/planner/usePlanReminderSync';
 import { configureNotifications, useNotificationResponses } from '@/lib/notifications';
 import { appFonts } from '@/theme/fonts';
@@ -38,6 +39,7 @@ function AppStack() {
   const { colors, isDark } = useTheme();
   useNotificationResponses(openFromNotification);
   usePlanReminderSync();
+  useAfterImport();
   const base = isDark ? DarkTheme : DefaultTheme;
   const navigationTheme = {
     ...base,
@@ -76,6 +78,15 @@ function AppStack() {
         <Stack.Screen name="edit-item/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="laundry" />
         <Stack.Screen name="wardrobes" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="zones" options={{ presentation: 'modal' }} />
+        {/* Left and right are Keep and Donate here, so the edge swipe mustn't go back mid-card. */}
+        <Stack.Screen name="declutter" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="packing/index" />
+        <Stack.Screen name="packing/[id]" />
+        <Stack.Screen name="trip/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="wishlist" />
+        <Stack.Screen name="wish/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="archived" />
       </Stack>
       {/* iOS presents modals in their own window layer; the overlay keeps toasts above them. */}
       {Platform.OS === 'ios' ? (

@@ -1,3 +1,5 @@
+import { snoozeUntil } from '@/features/declutter/queue';
+
 import type { ItemStatus } from './catalog';
 import type { PlacedItem, WardrobeLite, ZoneLite } from './placement';
 import {
@@ -5,6 +7,7 @@ import {
   planKindChange,
   planMove,
   planRehome,
+  planRestore,
   planStatus,
   refusalMessage,
   transitionRefusal,
@@ -242,6 +245,86 @@ describe('planKindChange', () => {
       zones,
     };
     const plan = planKindChange([piece('storage', { id: 'coat' })], false, asWardrobe, now);
-    expect(plan.updates).toEqual([{ ids: ['coat'], patch: { status: 'in_wardrobe', statusChangedAt: now } }]);
+    expect(plan.updates).toEqual([
+      { ids: ['coat'], patch: { status: 'in_wardrobe', statusChangedAt: now, snoozedUntil: snoozeUntil(now) } },
+    ]);
+  });
+});
+
+describe('restoring an archived piece', () => {
+  const now = new Date(2026, 9, 5);
+  const ctx = {
+    wardrobes: [
+      { id: 'home', icon: 'home', sortOrder: 0 },
+      { id: 'attic', icon: 'archive', sortOrder: 1 },
+    ],
+    zones: [
+      { id: 'rail', wardrobeId: 'home', type: 'rail' as const, sortOrder: 0 },
+      { id: 'shelf', wardrobeId: 'home', type: 'shelf' as const, sortOrder: 1 },
+      { id: 'attic-shelf', wardrobeId: 'attic', type: 'shelf' as const, sortOrder: 0 },
+    ],
+  };
+  const gone = {
+    wardrobeId: 'home',
+    zoneId: 'rail',
+    category: 'knitwear' as const,
+    status: 'archived' as const,
+    statusChangedAt: new Date(2026, 5, 1),
+    lentTo: null,
+    lentAt: null,
+    remindAt: null,
+    readyAt: null,
+  };
+
+  it('puts it back where it hung and forgets why it left', () => {
+    expect(planRestore(gone, ctx, now)).toMatchObject({
+      ok: true,
+      patch: {
+        wardrobeId: 'home',
+        zoneId: 'rail',
+        status: 'in_wardrobe',
+        statusChangedAt: now,
+        archivedReason: null,
+        archivedNote: null,
+      },
+    });
+  });
+
+  it('finds a place when its zone or wardrobe has gone, and stores it in storage', () => {
+    expect(planRestore({ ...gone, zoneId: 'deleted' }, ctx, now)).toMatchObject({ patch: { zoneId: 'shelf' } });
+    expect(planRestore({ ...gone, wardrobeId: 'sold-house' }, ctx, now)).toMatchObject({
+      patch: { wardrobeId: 'home', status: 'in_wardrobe' },
+    });
+    expect(planRestore({ ...gone, wardrobeId: 'attic' }, ctx, now)).toMatchObject({
+      patch: { zoneId: 'attic-shelf', status: 'storage' },
+    });
+  });
+
+  it('only applies to archived pieces', () => {
+    expect(planRestore({ ...gone, status: 'laundry' }, ctx, now)).toEqual({ ok: false, refusal: 'unchanged' });
+  });
+});
+
+describe('leaving storage', () => {
+  const stored = piece('storage');
+  const fresh = snoozeUntil(now);
+
+  it('gives the piece a fresh 90 days before Declutter brings it up, however it comes out', () => {
+    expect(planStatus(stored, 'in_wardrobe', ctx, now)).toMatchObject({ ok: true, patch: { snoozedUntil: fresh } });
+    expect(planStatus(stored, 'worn', ctx, now)).toMatchObject({ ok: true, patch: { snoozedUntil: fresh } });
+    expect(planMove(stored, 'home', ctx, now)).toMatchObject({ ok: true, patch: { snoozedUntil: fresh } });
+    const opened = planKindChange([stored], false, ctx, now);
+    expect(opened.updates[0]?.patch.snoozedUntil).toEqual(fresh);
+  });
+
+  it('leaves the snooze alone when a piece is stored, archived or just comes back from the wash', () => {
+    for (const plan of [
+      planStatus(piece('in_wardrobe'), 'storage', ctx, now),
+      planStatus(stored, 'archived', ctx, now, { archivedReason: 'sold' }),
+      planStatus(piece('laundry'), 'in_wardrobe', ctx, now),
+    ]) {
+      expect(plan.ok && 'snoozedUntil' in plan.patch).toBe(false);
+      expect(plan.ok).toBe(true);
+    }
   });
 });

@@ -38,7 +38,6 @@ import { addDays, formatLongDay, greetingFor, toDayKey } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { usePreferences } from '@/store/preferences';
 import { toast } from '@/store/toast';
-import { useWardrobeView } from '@/store/wardrobeView';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { isWornCard, reconcileCarousel, shuffleCard, startCarousel, type Carousel, type LookCard } from './carousel';
@@ -116,7 +115,7 @@ export function TodayScreen() {
 
   const weather = useWeather();
   const counts = useStatusCounts();
-  const forgotten = useForgottenCount(90);
+  const forgotten = useForgottenCount(now);
   const { items, byId, loaded } = useLookItems();
   const { data: history } = useWearHistory(toDayKey(addDays(now, -10)), today);
   const { outfits } = useOutfitList();
@@ -257,14 +256,6 @@ export function TodayScreen() {
     toast(`${again.item.name} planned for ${when}${look.replaced ? `, instead of ${look.replaced}` : ''}`);
   };
 
-  const openForgotten = () => {
-    const view = useWardrobeView.getState();
-    view.clearAll();
-    view.setSort('least');
-    view.setMode('grid');
-    router.navigate('/wardrobe');
-  };
-
   const trip = trips[0];
 
   return (
@@ -378,7 +369,7 @@ export function TodayScreen() {
           label="Forgotten"
           tint={colors.warningSoft}
           icon={<Clock size={19} color={colors.warning} strokeWidth={1.8} />}
-          onPress={openForgotten}
+          onPress={() => router.push('/declutter')}
         />
       </View>
 
@@ -406,7 +397,7 @@ export function TodayScreen() {
           <TripCard
             trip={trip}
             today={now}
-            onPress={() => router.navigate({ pathname: '/planner', params: { day: trip.startDate } })}
+            onPress={() => router.push({ pathname: '/packing/[id]', params: { id: trip.id } })}
           />
         </View>
       ) : null}
