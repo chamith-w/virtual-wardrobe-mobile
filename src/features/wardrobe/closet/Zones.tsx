@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import Animated, {
@@ -10,6 +10,7 @@ import Animated, {
   useSharedValue,
   withSpring,
   withTiming,
+  type FrameCallback,
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -28,11 +29,13 @@ import { ClosetPiece } from './ClosetPiece';
 
 const AnimatedGHScrollView = Animated.createAnimatedComponent(GHScrollView);
 
+export type PressPiece = (item: ClosetItem, view: View | null) => void;
+
 type ZoneProps = {
   zone: Zone;
   pieces: ClosetItem[];
   isDimmed: (item: ClosetItem) => boolean;
-  onPressPiece: (item: ClosetItem) => void;
+  onPressPiece: PressPiece;
   /** Show the zone's own name (when a section holds several zones of one type). */
   labelled?: boolean;
 };
@@ -50,14 +53,18 @@ const RAIL_CUTOUT = { width: 92, height: 110, left: -3, top: 19 };
 
 function RailHanger({
   item,
+  zoneId,
+  index,
   sway,
   dimmed,
   onPress,
 }: {
   item: ClosetItem;
+  zoneId: string;
+  index: number;
   sway: SharedValue<number>;
   dimmed: boolean;
-  onPress: (item: ClosetItem) => void;
+  onPress: PressPiece;
 }) {
   const { colors } = useTheme();
   const k = swayFactor(item);
@@ -71,11 +78,13 @@ function RailHanger({
       <View style={{ position: 'absolute', left: RAIL_CUTOUT.left, top: RAIL_CUTOUT.top }}>
         <ClosetPiece
           item={item}
+          zoneId={zoneId}
           width={RAIL_CUTOUT.width}
           height={RAIL_CUTOUT.height}
           dimmed={dimmed}
           onPress={onPress}
           tagTop={11}
+          index={index}
         />
       </View>
     </Animated.View>
@@ -87,7 +96,14 @@ function RailHanger({
  * (`sway × k`, heavier pieces swing less), then settle on a spring. The doors
  * give it a push when they finish opening.
  */
-export function HangingRail({ zone, pieces, isDimmed, onPressPiece, labelled, impulse }: ZoneProps & { impulse: SharedValue<number> }) {
+export function HangingRail({
+  zone,
+  pieces,
+  isDimmed,
+  onPressPiece,
+  labelled,
+  impulse,
+}: ZoneProps & { impulse: SharedValue<number> }) {
   const { colors } = useTheme();
   const reduced = useMotionReduced();
   const sway = useSharedValue(0);
@@ -97,7 +113,9 @@ export function HangingRail({ zone, pieces, isDimmed, onPressPiece, labelled, im
   const lastT = useSharedValue(0);
   const running = useSharedValue(false);
 
-  const stopPhysics = () => physics.setActive(false);
+  // The frame loop stops itself once settled; the ref lets the worklet reach it.
+  const physicsRef = useRef<FrameCallback | null>(null);
+  const stopPhysics = () => physicsRef.current?.setActive(false);
   const physics = useFrameCallback((frame) => {
     const dt = Math.min(0.032, Math.max(0.001, (frame.timeSincePreviousFrame ?? 16) / 1000));
     // No scroll events for a moment: the finger is holding still, let it settle.
@@ -117,6 +135,9 @@ export function HangingRail({ zone, pieces, isDimmed, onPressPiece, labelled, im
     velocity.set(nv);
     sway.set(nx);
   }, false);
+  useEffect(() => {
+    physicsRef.current = physics;
+  }, [physics]);
   const startPhysics = () => physics.setActive(true);
 
   const kick = () => {
@@ -177,7 +198,10 @@ export function HangingRail({ zone, pieces, isDimmed, onPressPiece, labelled, im
           </View>
         ) : (
           <View>
-            <View className="absolute left-0 right-0 top-1 h-[3px] rounded-pill" style={{ backgroundColor: colors.rail }} />
+            <View
+              className="absolute left-0 right-0 top-1 h-[3px] rounded-pill"
+              style={{ backgroundColor: colors.rail }}
+            />
             <AnimatedGHScrollView
               horizontal
               onScroll={onScroll}
@@ -185,8 +209,16 @@ export function HangingRail({ zone, pieces, isDimmed, onPressPiece, labelled, im
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 8 }}
             >
-              {pieces.map((p) => (
-                <RailHanger key={p.id} item={p} sway={sway} dimmed={isDimmed(p)} onPress={onPressPiece} />
+              {pieces.map((p, i) => (
+                <RailHanger
+                  key={p.id}
+                  item={p}
+                  zoneId={zone.id}
+                  index={i}
+                  sway={sway}
+                  dimmed={isDimmed(p)}
+                  onPress={onPressPiece}
+                />
               ))}
             </AnimatedGHScrollView>
           </View>
@@ -217,15 +249,17 @@ export function ShelfBand({ zone, pieces, isDimmed, onPressPiece }: ZoneProps) {
             Empty shelf · long-press a piece to move it here
           </Text>
         ) : (
-          pieces.map((p) => (
+          pieces.map((p, i) => (
             <ClosetPiece
               key={p.id}
               item={p}
+              zoneId={zone.id}
               width={72}
               height={86}
               dimmed={isDimmed(p)}
               onPress={onPressPiece}
               tagTop={26}
+              index={i}
               outArt={<GhostFoldGlyph width={64} color={withAlpha(colors.ink, 0.22)} />}
             />
           ))
@@ -238,7 +272,14 @@ export function ShelfBand({ zone, pieces, isDimmed, onPressPiece }: ZoneProps) {
 
 // ----------------------------------------------------------------- drawers --
 
-function Drawer({ zone, pieces, isDimmed, onPressPiece, open, onToggle }: ZoneProps & { open: boolean; onToggle: () => void }) {
+function Drawer({
+  zone,
+  pieces,
+  isDimmed,
+  onPressPiece,
+  open,
+  onToggle,
+}: ZoneProps & { open: boolean; onToggle: () => void }) {
   const { colors, isDark } = useTheme();
   const reduced = useMotionReduced();
   const progress = useSharedValue(open ? 1 : 0);
@@ -268,22 +309,30 @@ function Drawer({ zone, pieces, isDimmed, onPressPiece, open, onToggle }: ZonePr
         <GHScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 6, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 8, alignItems: 'flex-end' }}
+          contentContainerStyle={{
+            gap: 6,
+            paddingHorizontal: 14,
+            paddingTop: 14,
+            paddingBottom: 8,
+            alignItems: 'flex-end',
+          }}
         >
           {pieces.length === 0 ? (
             <Text variant="caption" className="pb-6">
               Nothing folded away here yet.
             </Text>
           ) : (
-            pieces.map((p) => (
+            pieces.map((p, i) => (
               <ClosetPiece
                 key={p.id}
                 item={p}
+                zoneId={zone.id}
                 width={58}
                 height={70}
                 dimmed={isDimmed(p)}
                 onPress={onPressPiece}
                 tagTop={22}
+                index={i}
                 outArt={<GhostFoldGlyph width={52} color={withAlpha(colors.ink, 0.22)} />}
               />
             ))
@@ -334,7 +383,7 @@ export function DrawerStack({
   zones: Zone[];
   piecesOf: (zoneId: string) => ClosetItem[];
   isDimmed: (item: ClosetItem) => boolean;
-  onPressPiece: (item: ClosetItem) => void;
+  onPressPiece: PressPiece;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   return (
@@ -377,15 +426,17 @@ export function ShoeRack({ zone, pieces, isDimmed, onPressPiece, labelled }: Zon
             No shoes on the rack yet
           </Text>
         ) : (
-          pieces.map((p) => (
+          pieces.map((p, i) => (
             <ClosetPiece
               key={p.id}
               item={p}
+              zoneId={zone.id}
               width={94}
               height={66}
               dimmed={isDimmed(p)}
               onPress={onPressPiece}
               tagTop={8}
+              index={i}
               outArt={<GhostShoeGlyph width={86} color={withAlpha(colors.ink, 0.22)} />}
             />
           ))
@@ -426,15 +477,17 @@ export function AccessoryTray({ zone, pieces, isDimmed, onPressPiece, labelled }
             The tray is empty
           </Text>
         ) : (
-          pieces.map((p) => (
+          pieces.map((p, i) => (
             <View key={p.id} style={{ transform: [{ rotate: `${trayTilt(p.id)}deg` }] }}>
               <ClosetPiece
                 item={p}
+                zoneId={zone.id}
                 width={72}
                 height={80}
                 dimmed={isDimmed(p)}
                 onPress={onPressPiece}
                 tagTop={28}
+                index={i}
                 outArt={<GhostFoldGlyph width={60} color={withAlpha(colors.ink, 0.22)} />}
               />
             </View>

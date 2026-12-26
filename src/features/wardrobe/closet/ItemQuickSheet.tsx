@@ -1,17 +1,20 @@
 import { Check } from 'lucide-react-native';
-import type { Ref } from 'react';
+import { useRef, type Ref } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Button, Chip, Cutout, Sheet, Text, type SheetRef } from '@/components/ui';
 import type { Zone } from '@/db/schema';
 import { changeItemStatus, moveToZone, toggleWearToday } from '@/features/items/actions';
 import { CATEGORY_LABEL } from '@/features/items/catalog';
+import { CleanerDetails } from '@/features/items/components/CleanerDetails';
 import { LentCard } from '@/features/items/components/LentCard';
+import { OutActions } from '@/features/items/components/OutActions';
 import { StatusSwitcher } from '@/features/items/components/StatusSwitcher';
 import { isOut } from '@/features/items/status';
 import { useWornToday } from '@/features/planner/wearLog';
 import type { ClosetItem } from '@/features/wardrobe/useWardrobeData';
 import { formatRelativeDay } from '@/lib/dates';
+import { useHiddenForHero } from '@/store/itemTransition';
 
 export function wearLine(item: { wearCount: number; lastWornAt: Date | null }): string {
   if (item.wearCount === 0) return 'Not worn yet';
@@ -25,9 +28,11 @@ function QuickSheetBody({
 }: {
   item: ClosetItem;
   zones: Zone[];
-  onOpenDetails: (item: ClosetItem) => void;
+  onOpenDetails: (item: ClosetItem, thumb: View | null) => void;
 }) {
   const wornToday = useWornToday(item.id);
+  const thumb = useRef<View>(null);
+  const hidden = useHiddenForHero(item.id);
   const zone = zones.find((z) => z.id === item.zoneId);
   const otherZones = zones.filter((z) => z.wardrobeId === item.wardrobeId);
 
@@ -35,7 +40,9 @@ function QuickSheetBody({
     <View>
       <View className="flex-row items-center gap-4">
         <View className="h-28 w-24 items-center justify-center rounded-[22px] bg-surface-tinted">
-          <Cutout uri={item.thumbUri} width={72} height={88} />
+          <View ref={thumb} collapsable={false} style={{ opacity: hidden ? 0 : 1 }}>
+            <Cutout uri={item.thumbUri} width={72} height={88} />
+          </View>
         </View>
         <View className="flex-1">
           <Text variant="eyebrow">{zone?.name ?? CATEGORY_LABEL[item.category]}</Text>
@@ -51,8 +58,13 @@ function QuickSheetBody({
       <Text variant="eyebrow" className="mb-2.5 mt-5">
         Status
       </Text>
-      <StatusSwitcher status={item.status} onChange={(s) => changeItemStatus(item, s)} />
+      <StatusSwitcher item={item} onChange={(s) => changeItemStatus(item, s)} />
       {item.status === 'lent' ? <LentCard key={item.id} item={item} inSheet /> : null}
+      {item.status === 'dry_cleaner' ? (
+        <View className="mt-3 rounded-md bg-surface-tinted p-3.5">
+          <CleanerDetails item={item} onTinted />
+        </View>
+      ) : null}
 
       {otherZones.length > 1 && !isOut(item.status) ? (
         <>
@@ -79,17 +91,30 @@ function QuickSheetBody({
         </>
       ) : null}
 
-      <View className="mt-6 flex-row gap-2.5">
-        <Button label="Open details" className="flex-1" onPress={() => onOpenDetails(item)} />
-        <Button
-          label={wornToday ? 'Worn today' : 'Wear today'}
-          variant="secondary"
-          icon={wornToday ? Check : undefined}
-          className="flex-1"
-          accessibilityHint={wornToday ? 'Takes it off today’s log' : 'Logs it as worn today'}
-          onPress={() => toggleWearToday(item, wornToday)}
-        />
-      </View>
+      {isOut(item.status) ? (
+        <>
+          <OutActions item={item} zoneType={zone?.type} className="mt-6" />
+          <Button
+            label="Open details"
+            variant="ghost"
+            fullWidth
+            className="mt-1.5"
+            onPress={() => onOpenDetails(item, thumb.current)}
+          />
+        </>
+      ) : (
+        <View className="mt-6 flex-row gap-2.5">
+          <Button label="Open details" className="flex-1" onPress={() => onOpenDetails(item, thumb.current)} />
+          <Button
+            label={wornToday ? 'Worn today' : 'Wear today'}
+            variant="secondary"
+            icon={wornToday ? Check : undefined}
+            className="flex-1"
+            accessibilityHint={wornToday ? 'Takes it off today’s log' : 'Logs it as worn today'}
+            onPress={() => toggleWearToday(item, wornToday)}
+          />
+        </View>
+      )}
     </View>
   );
 }
@@ -105,7 +130,7 @@ export function ItemQuickSheet({
   ref: Ref<SheetRef>;
   item: ClosetItem | undefined;
   zones: Zone[];
-  onOpenDetails: (item: ClosetItem) => void;
+  onOpenDetails: (item: ClosetItem, thumb: View | null) => void;
   onDismiss: () => void;
 }) {
   return (

@@ -1,6 +1,7 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
-import { Plus } from 'lucide-react-native';
-import { useState, type RefObject } from 'react';
+import { router } from 'expo-router';
+import { Plus, Sparkles } from 'lucide-react-native';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { View } from 'react-native';
 
 import { AnimatedPressable, Button, CheckBadge, Chip, Sheet, Text, type SheetRef } from '@/components/ui';
@@ -16,7 +17,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fontFamily } from '@/theme/tokens';
 
 type SheetProps = { ref: RefObject<SheetRef | null> };
-type ItemRef = { id: string; name: string };
+type ItemRef = { id: string; name: string; lentTo?: string | null };
 
 function Row({
   title,
@@ -29,7 +30,7 @@ function Row({
   title: string;
   hint: string;
   last: boolean;
-  trailing: React.ReactNode;
+  trailing: ReactNode;
   onPress: () => void;
   checked: boolean;
 }) {
@@ -40,9 +41,10 @@ function Row({
       accessibilityLabel={`${title}, ${hint}`}
       onPress={onPress}
       scaleTo={0.98}
-      className={['min-h-[58px] flex-row items-center justify-between gap-3 py-2', last ? '' : 'border-b border-line'].join(
-        ' ',
-      )}
+      className={[
+        'min-h-[58px] flex-row items-center justify-between gap-3 py-2',
+        last ? '' : 'border-b border-line',
+      ].join(' ')}
     >
       <View className="flex-1 gap-0.5">
         <Text variant="body" weight="medium">
@@ -55,14 +57,40 @@ function Row({
   );
 }
 
-/** Add this piece to (or take it out of) saved outfits. */
+/** Add this piece to (or take it out of) saved outfits, or start a new one around it. */
 export function AddToOutfitSheet({ ref, item }: SheetProps & { item: ItemRef }) {
   const { colors } = useTheme();
   const { data: outfits } = useOutfitPicker();
   return (
-    <Sheet ref={ref} title="Add to outfit" eyebrow={item.name}>
+    <Sheet
+      ref={ref}
+      title="Add to outfit"
+      eyebrow={item.name}
+      snapPoints={outfits.length > 5 ? ['72%'] : undefined}
+      scrollable={outfits.length > 5}
+    >
+      <AnimatedPressable
+        accessibilityLabel={`New outfit with ${item.name}`}
+        accessibilityHint="Opens the outfit builder"
+        onPress={() => {
+          ref.current?.dismiss();
+          router.push({ pathname: '/outfit/[id]', params: { id: 'new', item: item.id } });
+        }}
+        scaleTo={0.98}
+        className="mb-1 min-h-[58px] flex-row items-center gap-3 rounded-md bg-accent-soft px-3.5 py-2"
+      >
+        <View className="h-9 w-9 items-center justify-center rounded-pill bg-accent-strong">
+          <Sparkles size={17} color={colors.onAccent} strokeWidth={2} />
+        </View>
+        <View className="flex-1 gap-0.5">
+          <Text variant="body" weight="semibold">
+            New outfit
+          </Text>
+          <Text variant="caption">Start a board with this piece</Text>
+        </View>
+      </AnimatedPressable>
       {outfits.length === 0 ? (
-        <Text variant="bodySm" tone="muted">
+        <Text variant="bodySm" tone="muted" className="mt-3">
           No saved outfits yet. Outfits you build will be listed here.
         </Text>
       ) : (
@@ -98,20 +126,32 @@ export function AddToOutfitSheet({ ref, item }: SheetProps & { item: ItemRef }) 
   );
 }
 
-/** "Move to…" another wardrobe. Storage marks the piece as stored. */
+/**
+ * "Move to…" another wardrobe, for one piece (detail) or a selection (grid).
+ * Storage marks pieces as stored; leaving it puts them back in use.
+ */
 export function MoveSheet({
   ref,
-  item,
+  items,
   wardrobeId,
   wardrobes,
   counts,
-}: SheetProps & { item: ItemRef; wardrobeId: string; wardrobes: Wardrobe[]; counts: Record<string, number> }) {
+  onMoved,
+}: SheetProps & {
+  items: readonly ItemRef[];
+  /** The wardrobe the pieces are in now (ticked), if they share one. */
+  wardrobeId: string | null;
+  wardrobes: Wardrobe[];
+  counts: Record<string, number>;
+  onMoved?: () => void;
+}) {
+  const title = items.length === 1 ? 'Move to…' : `Move ${items.length} pieces to…`;
   return (
-    <Sheet ref={ref} title="Move to…">
+    <Sheet ref={ref} title={title}>
       {wardrobes.map((w, i) => {
         const on = w.id === wardrobeId;
         const n = counts[w.id] ?? 0;
-        const hint = `${isStorageWardrobe(w) ? 'Off-season' : 'Wardrobe'} · ${n} ${n === 1 ? 'piece' : 'pieces'}`;
+        const hint = `${isStorageWardrobe(w) ? 'Storage · counts as stored' : 'Wardrobe'} · ${n} ${n === 1 ? 'piece' : 'pieces'}`;
         return (
           <Row
             key={w.id}
@@ -120,7 +160,10 @@ export function MoveSheet({
             last={i === wardrobes.length - 1}
             checked={on}
             onPress={() => {
-              if (!on) moveToWardrobe(item, w);
+              if (!on) {
+                moveToWardrobe(items, w);
+                onMoved?.();
+              }
               ref.current?.dismiss();
             }}
             trailing={on ? <CheckBadge /> : null}
@@ -132,7 +175,10 @@ export function MoveSheet({
 }
 
 /** Archive as donated, sold or discarded, with an optional reason. */
-export function ArchiveSheet({ ref, onArchive }: SheetProps & { onArchive: (reason: ArchiveReason, note: string) => void }) {
+export function ArchiveSheet({
+  ref,
+  onArchive,
+}: SheetProps & { onArchive: (reason: ArchiveReason, note: string) => void }) {
   const { colors } = useTheme();
   const [reason, setReason] = useState<ArchiveReason>('donated');
   const [note, setNote] = useState('');

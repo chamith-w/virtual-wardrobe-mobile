@@ -14,13 +14,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTabBarInset } from '@/components/navigation/TabBar';
 import { SectionHeader, Skeleton, Text, type SheetRef } from '@/components/ui';
 import type { Zone } from '@/db/schema';
-import { moveToZone } from '@/features/items/actions';
-import { zoneFor } from '@/features/items/placement';
+import { moveToZone, sendToLaundry } from '@/features/items/actions';
+import type { Rect } from '@/features/items/detail/hero';
+import { measureRect, openItem } from '@/features/items/openItem';
 import type { ClosetItem } from '@/features/wardrobe/useWardrobeData';
+import { useStatusCounts } from '@/features/wardrobe/useWardrobeSummary';
 
-import { ZONE_SECTION_TITLE, zoneMeta, zoneSections } from '../closet';
+import { groupByZone, resolveDrop, ZONE_SECTION_TITLE, zoneMeta, zoneSections } from '../closet';
 import { ClosetDragProvider, type DragPiece } from './ClosetDrag';
 import { ItemQuickSheet } from './ItemQuickSheet';
+import { LaundryBasket } from './LaundryBasket';
 import { AccessoryTray, DrawerStack, HangingRail, ShelfBand, ShoeRack } from './Zones';
 
 const AnimatedGHScrollView = Animated.createAnimatedComponent(GHScrollView);
@@ -40,7 +43,6 @@ export type ClosetViewProps = {
   reveal: SharedValue<number>;
   /** Bumped when the doors finish, to give the rail a swing. */
   impulse: SharedValue<number>;
-  onOpenDetails: (item: ClosetItem) => void;
 };
 
 function ClosetSkeleton() {
@@ -64,17 +66,7 @@ function ClosetSkeleton() {
  * horizontally. Pieces that don't match the search fade back rather than
  * disappearing, so the closet keeps its shape.
  */
-export function ClosetView({
-  header,
-  pieces,
-  zones,
-  matchIds,
-  loaded,
-  empty,
-  reveal,
-  impulse,
-  onOpenDetails,
-}: ClosetViewProps) {
+export function ClosetView({ header, pieces, zones, matchIds, loaded, empty, reveal, impulse }: ClosetViewProps) {
   const insets = useSafeAreaInsets();
   const tabInset = useTabBarInset();
   const scrollRef = useAnimatedRef<RNScrollView>();
@@ -83,17 +75,14 @@ export function ClosetView({
   const [dragging, setDragging] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const sheetRef = useRef<SheetRef>(null);
+  const { laundry } = useStatusCounts();
 
-  const zoneIds = new Set(zones.map((z) => z.id));
-  const byZone = new Map<string, ClosetItem[]>();
-  for (const p of pieces) {
-    const zoneId = p.zoneId && zoneIds.has(p.zoneId) ? p.zoneId : zoneFor(zones, p.wardrobeId, p.category);
-    if (!zoneId) continue;
-    byZone.set(zoneId, [...(byZone.get(zoneId) ?? []), p]);
-  }
+  const byZone = groupByZone(pieces, zones);
   const piecesOf = (zoneId: string) => byZone.get(zoneId) ?? [];
   const isDimmed = (p: ClosetItem) => matchIds !== null && !matchIds.has(p.id);
   const sections = zoneSections(zones);
+  // Detail pages through the closet in the order it reads: zone by zone, left to right.
+  const browseIds = sections.flatMap((s) => s.zones.flatMap((z) => piecesOf(z.id).map((p) => p.id)));
 
   const selected = selectedId ? pieces.find((p) => p.id === selectedId) : undefined;
   useEffect(() => {
@@ -101,15 +90,28 @@ export function ClosetView({
     if (selectedId && loaded && !selected) sheetRef.current?.dismiss();
   }, [selectedId, selected, loaded]);
 
-  const openPiece = (item: ClosetItem) => {
+  // Where the tapped piece sits, so its detail can fly back into the spot.
+  const pieceRect = useRef<Rect | null>(null);
+  const openPiece = (item: ClosetItem, view: View | null) => {
+    pieceRect.current = null;
+    measureRect(view).then((rect) => {
+      pieceRect.current = rect;
+    });
     setSelectedId(item.id);
     sheetRef.current?.present();
   };
 
+  const openDetails = async (item: ClosetItem, sheetThumb: View | null) => {
+    await openItem(item, { from: sheetThumb, back: pieceRect.current, browseIds });
+    sheetRef.current?.dismiss();
+  };
+
   const onDrop = (piece: DragPiece, zoneId: string) => {
-    const zone = zones.find((z) => z.id === zoneId);
+    const zone = resolveDrop(piece.zoneId, zoneId, zones);
     if (zone) moveToZone(piece, zone);
   };
+
+  const onDropBasket = (piece: DragPiece) => sendToLaundry(piece, 'drop');
 
   const revealStyle = useAnimatedStyle(() => {
     const r = reveal.get();
@@ -120,7 +122,13 @@ export function ClosetView({
   });
 
   return (
-    <ClosetDragProvider scrollRef={scrollRef} scrollY={scrollY} onDrop={onDrop} onDraggingChange={setDragging}>
+    <ClosetDragProvider
+      scrollRef={scrollRef}
+      scrollY={scrollY}
+      onDrop={onDrop}
+      onDropBasket={onDropBasket}
+      onDraggingChange={setDragging}
+    >
       <AnimatedGHScrollView
         ref={scrollRef}
         onScroll={onScroll}
@@ -129,7 +137,8 @@ export function ClosetView({
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never"
         className="flex-1 bg-background"
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: tabInset + 28 }}
+        // Room at the end for the floating basket.
+        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: tabInset + 96 }}
       >
         <Animated.View style={revealStyle}>
           {header}
@@ -152,7 +161,11 @@ export function ClosetView({
                 return (
                   <View key={section.type}>
                     <View className="px-5">
-                      <SectionHeader size="sm" title={ZONE_SECTION_TITLE[section.type]} meta={zoneMeta(sectionPieces)} />
+                      <SectionHeader
+                        size="sm"
+                        title={ZONE_SECTION_TITLE[section.type]}
+                        meta={zoneMeta(sectionPieces)}
+                      />
                     </View>
                     {section.type === 'rail' ? (
                       <View className="gap-4">
@@ -184,21 +197,19 @@ export function ClosetView({
                 );
               })}
               <Text variant="caption" className="px-10 pt-6 text-center">
-                Tip: press and hold any piece to move it to another zone.
+                Tip: press and hold a piece to move it to another zone, or drop it on the basket to send it to the wash.
               </Text>
             </>
           )}
         </Animated.View>
       </AnimatedGHScrollView>
+      {loaded && !empty ? <LaundryBasket count={laundry} /> : null}
       <ItemQuickSheet
         ref={sheetRef}
         item={selected}
         zones={zones}
         onDismiss={() => setSelectedId(null)}
-        onOpenDetails={(item) => {
-          sheetRef.current?.dismiss();
-          onOpenDetails(item);
-        }}
+        onOpenDetails={openDetails}
       />
     </ClosetDragProvider>
   );

@@ -15,7 +15,7 @@ Stack: Expo SDK 57 · React Native 0.86 · React 19.2 (React Compiler on) · Typ
 
 ## How we work
 
-The spec is built **in phases** (see "How to work" in `docs/SPEC.md`). Use `/phase <n>` to start one.
+The spec is built **in phases** (see "How to work" in `docs/SPEC.md`). Each phase has a brief in `docs/phases/phase-<n>.md`, the checklist to build against. Use `/phase <n>` to start one, and begin every phase by auditing what already exists against its brief.
 
 After every phase: stop, summarise what you built, list decisions, explain how to run it (and whether a native rebuild is needed), update `docs/PROGRESS.md`, then **wait for the go-ahead**. When the spec is ambiguous, pick the more polished and tactile option and record it under Decisions in `docs/PROGRESS.md`.
 
@@ -45,6 +45,7 @@ src/db/                  schema.ts, client.ts, migrations/ (generated), Database
 src/lib/                 pure helpers: dates, color, haptics, ids, images
 src/store/               Zustand: preferences (persisted), session (ephemeral)
 src/theme/               tokens.ts (single source of truth), ThemeProvider, motion, fonts
+modules/subject-segmentation/          local Expo module (Swift + Kotlin): on-device garment cutouts; native changes need a rebuild
 docs/                    spec, design notes, prototypes, progress log
 ```
 
@@ -71,7 +72,7 @@ docs/                    spec, design notes, prototypes, progress log
 
 - Read with Drizzle's `useLiveQuery` so screens update reactively; write with `db` from `@/db/client`.
 - IDs come from `newId()` (UUID). Deletes are soft: set `deletedAt` and filter `isNull(table.deletedAt)`.
-- Images live under the documents directory (`src/lib/images.ts`); store only URIs in SQLite.
+- Images live under the documents directory (`src/lib/images.ts`); store only URIs in SQLite. The container path changes on iOS reinstalls, so a new image column or folder must be added to `src/db/repair-image-uris.ts` / `src/lib/image-uris.ts`, which re-point URIs at launch.
 - Wear logs and plans key on the local day `"YYYY-MM-DD"` (`src/lib/dates.ts`).
 - To change the schema, edit `src/db/schema.ts`, then run `npm run db:generate`. Never hand-edit generated migrations.
 - Keep `items.wearCount` and `lastWornAt` in sync whenever wear logs change (they are a cache).
@@ -95,3 +96,6 @@ docs/                    spec, design notes, prototypes, progress log
 - Import Google fonts per weight (`@expo-google-fonts/fraunces/500Medium`), or every weight ends up in the bundle.
 - On Android, `expo-blur` needs a `BlurTargetView`, so the tab bar uses an opaque glass fill there.
 - In a network-restricted shell, `npx expo install` needs `EXPO_OFFLINE=1`.
+- Worklets only carry over the outer constants their body uses. A constant used only as a default parameter (`limit = SNAP_DISTANCE`) is undefined on the UI thread and throws a ReferenceError there, while Jest passes. Resolve defaults inside the body.
+- Migrations reach the bundle as strings inlined into `src/db/migrations/migrations.js` (Babel `inline-import`), so a running Metro never sees a `.sql` edit. `metro.config.js` keys Metro's cache on the SQL, so **restart Metro after adding or editing a migration**; no `--clear` needed. `drizzle-kit generate --custom` creates a comment-only file, and executing a comment-only statement crashes expo-sqlite (null statement in `sqlite3_clear_bindings`), so write the SQL before the app reloads.
+- NativeWind builds its stylesheet once per platform per Metro process. If that Metro first served a Release bundle (`expo run:ios --configuration Release`), it never watches, so Tailwind classes added afterwards are missing in the dev client. Restart Metro with `npm start` when new classes don't apply.

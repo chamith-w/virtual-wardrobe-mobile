@@ -1,4 +1,6 @@
 import { CATEGORIES, ITEM_STATUSES } from '@/features/items/catalog';
+import { wearsSinceWash } from '@/features/planner/autoLaundry';
+import { describeWeather } from '@/features/weather/wmo';
 import { daysBetween, toDayKey } from '@/lib/dates';
 
 import { buildDemoPlan, HISTORY_DAYS, SEED_GARMENTS, SEED_WISHLIST } from './demo-plan';
@@ -117,5 +119,56 @@ describe('outfits, plans and trips', () => {
   it('resolves wishlist colours from the palette', () => {
     expect(plan.wishlist.length).toBe(SEED_WISHLIST.length);
     for (const w of plan.wishlist) expect(w.colorsResolved.length).toBe(w.colors.length);
+  });
+});
+
+describe('demo item states', () => {
+  const today = new Date(2026, 9, 5, 9);
+  const states = buildDemoPlan(today);
+
+  it('dates every piece that is out, so the laundry and lent lists can sort them', () => {
+    for (const item of states.items.filter((i) => i.status !== 'in_wardrobe')) {
+      expect(item.statusChangedAt).toBeInstanceOf(Date);
+    }
+    for (const item of states.items.filter((i) => i.status === 'in_wardrobe')) {
+      expect(item.statusChangedAt).toBeNull();
+    }
+  });
+
+  it('drops the trench at the cleaner with a ready day ahead', () => {
+    const trench = states.items.find((i) => i.status === 'dry_cleaner');
+    expect(trench?.readyAt).toEqual(new Date(2026, 9, 8));
+    expect(trench?.statusChangedAt?.getDate()).toBe(1);
+    expect(states.items.filter((i) => i.readyAt !== null)).toHaveLength(1);
+  });
+
+  it('stamps lent pieces on the day they were lent', () => {
+    for (const item of states.items.filter((i) => i.status === 'lent')) {
+      expect(item.statusChangedAt).toEqual(item.lentAt);
+    }
+  });
+});
+
+describe('demo journal and washes', () => {
+  const today = new Date(2026, 9, 5, 9);
+  const demo = buildDemoPlan(today);
+  const daysFor = (slug: string) => demo.wearLogs.filter((l) => l.slugs.includes(slug)).map((l) => l.date);
+
+  it('gives every logged day its weather, in WMO terms', () => {
+    for (const log of demo.wearLogs) {
+      expect(log.weather.summary).toBe(describeWeather(log.weather.code).summary);
+      expect(log.weather.tempC).toBeGreaterThan(-5);
+      expect(log.weather.tempC).toBeLessThan(35);
+    }
+  });
+
+  it('dates washes so clean pieces start at zero wears and today’s pieces at one', () => {
+    for (const item of demo.items) {
+      const wears = wearsSinceWash(daysFor(item.slug), item.washedAt);
+      if (item.status === 'worn') expect(wears).toBe(1);
+      else expect(wears).toBe(0);
+    }
+    for (const item of demo.items.filter((i) => i.status === 'laundry' || i.status === 'dry_cleaner'))
+      expect(item.washedAt).toEqual(item.statusChangedAt);
   });
 });

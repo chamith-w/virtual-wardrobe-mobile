@@ -6,13 +6,15 @@ import { Button, Text } from '@/components/ui';
 
 import { db } from './client';
 import migrations from './migrations/migrations';
+import { repairImageUris } from './repair-image-uris';
 import { hasAnyWardrobe, seedDemoWardrobe } from './seed';
 
 type Status = 'migrating' | 'seeding' | 'ready' | 'error';
 
 /**
- * Runs migrations, then loads the demo wardrobe on first launch. Children
- * render only once the database is ready; until then the splash stays up.
+ * Runs migrations, re-points stored images if the app's container moved, then
+ * loads the demo wardrobe on first launch. Children render only once the
+ * database is ready; until then the splash stays up.
  *
  * Phase 1 auto-seeds so every screen has data. Once onboarding exists it will
  * offer "Load demo wardrobe" vs "Start empty" instead.
@@ -29,6 +31,7 @@ export function DatabaseGate({ children, onReady }: { children: ReactNode; onRea
     (async () => {
       try {
         setStatus('seeding');
+        repairImageUris();
         if (!(await hasAnyWardrobe())) await seedDemoWardrobe();
         if (!cancelled) setStatus('ready');
       } catch (e) {

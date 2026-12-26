@@ -1,14 +1,18 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 
 import { db } from '@/db/client';
 import { useLiveData } from '@/db/live';
-import { items, outfitItems, outfits } from '@/db/schema';
+import { items, outfitItems, outfits, type ItemColor } from '@/db/schema';
+import type { Category, Occasion, Season } from '@/features/items/catalog';
 
 export type OutfitPiece = {
   itemId: string;
   name: string;
+  category: Category;
+  colors: ItemColor[];
   thumbUri: string | null;
+  cutoutUri: string | null;
   x: number;
   y: number;
   scale: number;
@@ -16,25 +20,56 @@ export type OutfitPiece = {
   zIndex: number;
 };
 
-export type OutfitSummary = { id: string; name: string; isFavorite: boolean; pieces: OutfitPiece[] };
+export type OutfitSummary = {
+  id: string;
+  name: string;
+  isFavorite: boolean;
+  occasion: Occasion | null;
+  seasons: Season[];
+  /** The saved board as a PNG; null until the builder or the list renders one. */
+  snapshotUri: string | null;
+  pieces: OutfitPiece[];
+};
 
-type PieceRow = OutfitPiece & { outfitId: string; outfitName: string; isFavorite: boolean };
+type OutfitColumns = {
+  outfitId: string;
+  outfitName: string;
+  isFavorite: boolean;
+  occasion: Occasion | null;
+  seasons: Season[];
+  snapshotUri: string | null;
+};
+type PieceRow = OutfitColumns & { [K in keyof OutfitPiece]: OutfitPiece[K] | null };
 
+/** Rows of (outfit, piece) → outfits with their pieces. Outfits whose pieces are all gone keep an empty list. */
 function groupOutfits(rows: PieceRow[]): OutfitSummary[] {
   const byId = new Map<string, OutfitSummary>();
   for (const r of rows) {
-    const outfit = byId.get(r.outfitId) ?? { id: r.outfitId, name: r.outfitName, isFavorite: r.isFavorite, pieces: [] };
+    const outfit = byId.get(r.outfitId) ?? {
+      id: r.outfitId,
+      name: r.outfitName,
+      isFavorite: r.isFavorite,
+      occasion: r.occasion,
+      seasons: r.seasons,
+      snapshotUri: r.snapshotUri,
+      pieces: [],
+    };
+    byId.set(r.outfitId, outfit);
+    // No piece row, or its item was deleted.
+    if (r.itemId === null || r.name === null || r.category === null || r.x === null || r.y === null) continue;
     outfit.pieces.push({
       itemId: r.itemId,
       name: r.name,
+      category: r.category,
+      colors: r.colors ?? [],
       thumbUri: r.thumbUri,
+      cutoutUri: r.cutoutUri,
       x: r.x,
       y: r.y,
-      scale: r.scale,
-      rotation: r.rotation,
-      zIndex: r.zIndex,
+      scale: r.scale ?? 1,
+      rotation: r.rotation ?? 0,
+      zIndex: r.zIndex ?? 0,
     });
-    byId.set(r.outfitId, outfit);
   }
   return [...byId.values()];
 }
@@ -43,9 +78,15 @@ const pieceColumns = {
   outfitId: outfits.id,
   outfitName: outfits.name,
   isFavorite: outfits.isFavorite,
+  occasion: outfits.occasion,
+  seasons: outfits.seasons,
+  snapshotUri: outfits.snapshotUri,
   itemId: outfitItems.itemId,
   name: items.name,
+  category: items.category,
+  colors: items.colors,
   thumbUri: items.thumbUri,
+  cutoutUri: items.cutoutUri,
   x: outfitItems.x,
   y: outfitItems.y,
   scale: outfitItems.scale,
@@ -70,6 +111,26 @@ export function useItemOutfits(itemId: string | undefined) {
       ),
     [outfitItems, outfits, items],
     [itemId],
+    [] as OutfitSummary[],
+  );
+  return { outfits: data, loaded };
+}
+
+/** Every saved outfit with its pieces, newest first (the Outfits segment). */
+export function useOutfitList() {
+  const { data, loaded } = useLiveData(
+    async () =>
+      groupOutfits(
+        await db
+          .select(pieceColumns)
+          .from(outfits)
+          .leftJoin(outfitItems, and(eq(outfitItems.outfitId, outfits.id), isNull(outfitItems.deletedAt)))
+          .leftJoin(items, and(eq(items.id, outfitItems.itemId), isNull(items.deletedAt)))
+          .where(isNull(outfits.deletedAt))
+          .orderBy(desc(outfits.createdAt), asc(outfitItems.zIndex)),
+      ),
+    [outfits, outfitItems, items],
+    [],
     [] as OutfitSummary[],
   );
   return { outfits: data, loaded };
