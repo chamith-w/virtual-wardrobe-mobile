@@ -72,7 +72,7 @@ docs/                    spec, design notes, prototypes, progress log
 
 - Read with Drizzle's `useLiveQuery` so screens update reactively; write with `db` from `@/db/client`.
 - IDs come from `newId()` (UUID). Deletes are soft: set `deletedAt` and filter `isNull(table.deletedAt)`.
-- Images live under the documents directory (`src/lib/images.ts`); store only URIs in SQLite.
+- Images live under the documents directory (`src/lib/images.ts`); store only URIs in SQLite. The container path changes on iOS reinstalls, so a new image column or folder must be added to `src/db/repair-image-uris.ts` / `src/lib/image-uris.ts`, which re-point URIs at launch.
 - Wear logs and plans key on the local day `"YYYY-MM-DD"` (`src/lib/dates.ts`).
 - To change the schema, edit `src/db/schema.ts`, then run `npm run db:generate`. Never hand-edit generated migrations.
 - Keep `items.wearCount` and `lastWornAt` in sync whenever wear logs change (they are a cache).

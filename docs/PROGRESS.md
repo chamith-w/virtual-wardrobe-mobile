@@ -325,6 +325,7 @@ Built across `1083fb1` (closet flow and item actions), `ef60baa` (AnimatedPressa
 93. **Seed weather comes from its own random stream**, so the generated wear history stays exactly as it was.
 94. **`placeLook`** lays out a whole look at once. Knitwear worn over a dress or another top takes the layer's spot instead of covering it. The cards, the journal, the builder's preload and saved suggestions all use it.
 95. **Metro's cache is keyed on the migration SQL** (`cacheVersion` in `metro.config.js`). Babel inlines each `.sql` file into `migrations.js`, so without this Metro kept serving drizzle-kit's empty placeholder for 0003 even after restarts, and the app crashed at launch. Now a restart picks up any new or edited migration.
+96. **Image URIs are re-pointed at launch.** They're stored as absolute paths, and iOS gives the app a new container path on a reinstall, some updates and a restore, which left every garment blank although the files were still there. `DatabaseGate` runs `repairImageUris()` before any screen reads a URI; it writes only rows whose path moved and keeps `updatedAt`.
 
 ## Open questions
 
