@@ -2,7 +2,7 @@ import { SEED_WISHLIST, buildDemoPlan } from '@/db/seed/demo-plan';
 import { piecesThatPair } from '@/features/suggestions/pairs';
 
 import { boughtDraft, editWish, emptyWish, validateWish, wishFields, withPageDetails } from './draft';
-import { cleanUrl, decodeEntities, parsePage, readPrice, siteName } from './link';
+import { cleanUrl, decodeEntities, parsePage, readPrice, safeRemoteUrl, siteName } from './link';
 
 const emptyRow = {
   id: 'w',
@@ -44,6 +44,34 @@ describe('links', () => {
     expect(siteName('https://user:pw@shop.com:8080/x')).toBe('shop.com');
     expect(siteName(null)).toBeNull();
   });
+});
+
+describe('addresses safe to load', () => {
+  it('upgrades to https and resolves relative ones', () => {
+    expect(safeRemoteUrl('http://shop.com/a.jpg')).toBe('https://shop.com/a.jpg');
+    expect(safeRemoteUrl('/a.jpg', 'https://shop.com/p/coat')).toBe('https://shop.com/a.jpg');
+    expect(safeRemoteUrl('//cdn.shop.com/a.jpg', 'https://shop.com/')).toBe('https://cdn.shop.com/a.jpg');
+    expect(safeRemoteUrl('https://10.shop.com/a.jpg')).toBe('https://10.shop.com/a.jpg');
+  });
+
+  it.each([
+    'http://127.0.0.1/',
+    'http://192.168.1.1/reboot',
+    'https://10.0.0.8/a.jpg',
+    'http://169.254.169.254/latest',
+    'http://2130706433/',
+    'http://0x7f.1/',
+    'http://[::1]/',
+    'http://localhost:8081/',
+    'http://localhost./',
+    'http://printer.local/',
+    'http://nas.lan/a.jpg',
+    'http://router/',
+    'file:///etc/passwd',
+    'data:image/png;base64,AA',
+    'ftp://shop.com/a.jpg',
+    'nonsense',
+  ])('refuses %s', (bad) => expect(safeRemoteUrl(bad)).toBeNull());
 });
 
 describe('prices', () => {
@@ -96,6 +124,32 @@ describe('shop pages', () => {
       currency: null,
     });
     expect(parsePage('', url)).toEqual({ title: null, imageUrl: null, price: null, currency: null });
+  });
+
+  it('never offers a picture on the local network', () => {
+    const html = `<meta property="og:title" content="Coat"><meta property="og:image" content="http://192.168.1.1/a.jpg">`;
+    expect(parsePage(html, url)).toMatchObject({ title: 'Coat', imageUrl: null });
+  });
+
+  it('reads tags whatever their case, and ignores look-alikes', () => {
+    const html = `<META PROPERTY="og:title" CONTENT="Coat"><meta data-name="price" name="x" content="9">
+      <SCRIPT type='Application/LD+JSON'>{"@type":"Product","name":"Wool coat"}</SCRIPT>`;
+    expect(parsePage(html, url)).toMatchObject({ title: 'Wool coat', price: null });
+  });
+
+  // Matching each tag with one pattern took minutes on the worst of these.
+  it.each([
+    ['unclosed meta tags', '<meta '],
+    ['unclosed scripts', '<script type="application/ld+json">'],
+    ['unclosed titles', '<title>'],
+    ['one tag of unclosed quotes', '<meta ', 'property="'],
+    ['one tag of letters', '<meta ', 'a-'],
+    ['one tag of spaces', '<meta property', ' '],
+  ])('stays quick on a page of %s', (_, start, filler = start) => {
+    const page = `${(start + filler.repeat(1_500_000 / filler.length)).slice(0, 1_500_000)}>`;
+    const began = performance.now();
+    parsePage(page, url);
+    expect(performance.now() - began).toBeLessThan(2000);
   });
 
   it('decodes entities and leaves unknown ones alone', () => {

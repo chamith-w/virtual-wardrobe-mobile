@@ -30,8 +30,11 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# local env files (this repo is public)
+.env
+.env.*
+!.env.example
+*.keystore
 
 # typescript
 *.tsbuildinfo

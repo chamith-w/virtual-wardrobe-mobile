@@ -88,7 +88,8 @@ async function getJson(url: string): Promise<Json> {
   }
 }
 
-const coords = (lat: number, lon: number) => `latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`;
+/** Rounded to about a kilometre: plenty for a forecast, and it doesn't give away a home address. */
+export const coords = (lat: number, lon: number) => `latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}`;
 
 /** Current conditions plus a week back and ~two weeks ahead, in °C, in the place's own days. */
 export async function fetchForecast(place: Place, now = new Date()): Promise<Forecast> {

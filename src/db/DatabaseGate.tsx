@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Button, Text } from '@/components/ui';
+import { sweepBackups } from '@/features/backup/files';
 import { finishInterruptedImport } from '@/features/backup/importBackup';
 
 import { db } from './client';
@@ -14,8 +15,9 @@ type Status = 'migrating' | 'seeding' | 'ready' | 'error';
 
 /**
  * Runs migrations, settles an import that was cut short, re-points stored
- * images if the app's container moved, then loads the demo wardrobe on first launch. Children render only once the
- * database is ready; until then the splash stays up.
+ * images if the app's container moved, clears old backup files, then loads the
+ * demo wardrobe on first launch. Children render only once the database is
+ * ready; until then the splash stays up.
  *
  * Phase 1 auto-seeds so every screen has data. Once onboarding exists it will
  * offer "Load demo wardrobe" vs "Start empty" instead.
@@ -34,6 +36,7 @@ export function DatabaseGate({ children, onReady }: { children: ReactNode; onRea
         setStatus('seeding');
         await finishInterruptedImport();
         repairImageUris();
+        sweepBackups();
         if (!(await hasAnyWardrobe())) await seedDemoWardrobe();
         if (!cancelled) setStatus('ready');
       } catch (e) {

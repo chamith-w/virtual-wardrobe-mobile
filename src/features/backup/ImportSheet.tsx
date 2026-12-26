@@ -6,6 +6,7 @@ import { Button, Sheet, Text, type SheetRef } from '@/components/ui';
 import { formatFullDay } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 
+import { discardPicked } from './files';
 import { pickBackup, restoreBackup, type PickedBackup } from './importBackup';
 import { countsLine, IMPORT_PROBLEM_COPY, ImportError, sizeLabel } from './manifest';
 import { ProgressLine } from './ProgressLine';
@@ -52,7 +53,10 @@ export function ImportSheet({ ref, pieceCount }: { ref: RefObject<SheetRef | nul
       eyebrow="Settings"
       title={confirming ? 'Replace your closet?' : 'Import a backup'}
       locked={state.step === 'restoring' || state.step === 'picking'}
-      onDismiss={() => setState({ step: 'idle' })}
+      onDismiss={() => {
+        if (state.step === 'confirm') discardPicked(state.backup.file);
+        setState({ step: 'idle' });
+      }}
     >
       {confirming ? (
         <>

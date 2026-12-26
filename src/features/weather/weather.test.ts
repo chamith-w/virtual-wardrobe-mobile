@@ -1,7 +1,7 @@
 import { addDays, toDayKey } from '@/lib/dates';
 
 import { daytimeFeelsLike, isStale, snapshotForDay, updatedAgo } from './forecast';
-import { parseCities, parseCurrent, parseDaily, withinForecast } from './openMeteo';
+import { coords, parseCities, parseCurrent, parseDaily, withinForecast } from './openMeteo';
 import { forecastMatches } from './store';
 import type { Forecast } from './types';
 import { celsiusToFahrenheit, formatTemp, inUnit } from './units';
@@ -177,5 +177,11 @@ describe('the forecast window', () => {
     expect(withinForecast('2026-12-01', '2026-12-28', now)).toEqual({ from: '2026-12-20', to: '2026-12-28' });
     expect(withinForecast('2027-01-12', '2027-01-14', now)).toBeNull();
     expect(withinForecast('2026-11-01', '2026-11-05', now)).toBeNull();
+  });
+});
+
+describe('what the forecast service is told', () => {
+  it('rounds the place to about a kilometre', () => {
+    expect(coords(38.722252, -9.139337)).toBe('latitude=38.72&longitude=-9.14');
   });
 });

@@ -10,11 +10,11 @@ import { SegmentationError, type Cutout } from './types';
  * (the iOS Simulator, mostly).
  *
  * ⚠️ DEV ONLY. `EXPO_PUBLIC_*` variables are inlined into the JavaScript
- * bundle, so this key can be pulled out of any build that ships it. Use it
- * for local testing; a production fallback must call remove.bg through our
- * own server so the key never reaches the device.
+ * bundle, so this key could be pulled out of any build that ships it. The
+ * `__DEV__` check compiles it out of production builds; a production fallback
+ * must call remove.bg through our own server so the key never reaches the device.
  */
-const API_KEY = process.env.EXPO_PUBLIC_REMOVE_BG_KEY;
+const API_KEY = __DEV__ ? process.env.EXPO_PUBLIC_REMOVE_BG_KEY : undefined;
 const ENDPOINT = 'https://api.remove.bg/v1.0/removebg';
 
 export const removeBgEnabled = typeof API_KEY === 'string' && API_KEY.length > 0;

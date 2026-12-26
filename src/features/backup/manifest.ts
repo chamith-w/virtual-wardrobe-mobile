@@ -4,14 +4,13 @@
  * from tests.
  */
 import { toDayKey } from '@/lib/dates';
+import { isImagePath } from '@/lib/image-uris';
 
 export const BACKUP_APP = 'my-closet';
 /** The zip's layout. Raise it when an older app could no longer read the result. */
 export const BACKUP_FORMAT = 1;
 export const MANIFEST_NAME = 'manifest.json';
 export const DATABASE_ENTRY = 'my-closet.db';
-/** Image folders under documents/, as they appear in the zip. */
-export const IMAGE_FOLDERS = ['items', 'outfits', 'wishlist', 'logs'] as const;
 
 export type BackupCounts = {
   wardrobes: number;
@@ -46,6 +45,7 @@ export function buildManifest(input: {
 
 /** "my-closet-2026-10-05.zip" */
 export const backupFileName = (now: Date) => `my-closet-${toDayKey(now)}.zip`;
+export const isBackupFileName = (name: string) => /^my-closet-\d{4}-\d{2}-\d{2}\.zip$/.test(name);
 
 /** Why a file can't be imported. */
 export type ImportProblem =
@@ -108,9 +108,6 @@ export function readManifest(text: string, schemaVersion: number): BackupManifes
 
 export type EntryKind = 'manifest' | 'database' | 'image' | 'ignored';
 
-/** One path segment we could have written: letters, digits, dots, dashes, underscores; never "." or "..". */
-const SAFE_SEGMENT = /^(?!\.)[A-Za-z0-9._-]{1,128}$/;
-
 /**
  * What a path in the zip is. Only our own layout is ever unpacked: a path
  * that climbs out of its folder, is absolute or uses odd characters is
@@ -119,10 +116,7 @@ const SAFE_SEGMENT = /^(?!\.)[A-Za-z0-9._-]{1,128}$/;
 export function entryKind(path: string): EntryKind {
   if (path === MANIFEST_NAME) return 'manifest';
   if (path === DATABASE_ENTRY) return 'database';
-  const segments = path.split('/');
-  const folder = segments[0] as (typeof IMAGE_FOLDERS)[number];
-  if (segments.length < 2 || segments.length > 3 || !IMAGE_FOLDERS.includes(folder)) return 'ignored';
-  return segments.every((s) => SAFE_SEGMENT.test(s)) ? 'image' : 'ignored';
+  return isImagePath(path) ? 'image' : 'ignored';
 }
 
 /** "36 pieces, 6 outfits and 214 days logged" */
