@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedReaction,
@@ -45,7 +45,7 @@ export function LaundryBasket({ count }: { count: number }) {
   const reduced = useMotionReduced();
   const tabInset = useTabBarInset();
   const { registerBasket, hoverBasket, basketDrops } = useClosetDrag();
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewInstance>(null);
 
   useEffect(() => {
     registerBasket(ref.current);

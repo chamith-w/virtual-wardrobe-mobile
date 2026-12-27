@@ -1,6 +1,14 @@
 import { ArrowDown } from 'lucide-react-native';
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View, type ScrollView, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ScrollView,
+  type StyleProp,
+  type ViewStyle,
+  type ViewInstance,
+} from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -40,9 +48,9 @@ const BASKET_PAD = 0.5;
 
 type ClosetDragValue = {
   /** Drop targets register their view so it can be measured when a drag starts. */
-  register: (zoneId: string, view: View | null) => void;
+  register: (zoneId: string, view: ViewInstance | null) => void;
   /** The floating laundry basket registers the same way. */
-  registerBasket: (view: View | null) => void;
+  registerBasket: (view: ViewInstance | null) => void;
   /** 1 while the carried piece is over the basket. */
   hoverBasket: SharedValue<number>;
   /** Bumped each time a piece lands in the basket (it squashes). */
@@ -101,9 +109,9 @@ export function ClosetDragProvider({
   const tabInset = useTabBarInset();
   const reduced = useMotionReduced();
 
-  const rootRef = useRef<View>(null);
-  const zoneViews = useRef(new Map<string, View>());
-  const basketView = useRef<View | null>(null);
+  const rootRef = useRef<ViewInstance>(null);
+  const zoneViews = useRef(new Map<string, ViewInstance>());
+  const basketView = useRef<ViewInstance | null>(null);
   const pieceRef = useRef<DragPiece | null>(null);
   const callbacks = useRef({ onDrop, onDropBasket, onDraggingChange });
   useLayoutEffect(() => {
@@ -370,7 +378,7 @@ export function DropZone({
 }) {
   const { colors } = useTheme();
   const { register, hoverZone, sourceZone } = useClosetDrag();
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewInstance>(null);
 
   useEffect(() => {
     register(zoneId, ref.current);

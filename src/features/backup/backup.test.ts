@@ -7,6 +7,7 @@ import {
   sizeLabel,
   entryKind,
   ImportError,
+  isBackupFileName,
   readManifest,
   type BackupCounts,
   type ImportProblem,
@@ -62,6 +63,8 @@ describe('manifest', () => {
     expect(readManifest(JSON.stringify(manifest), 5)).toEqual(manifest);
     expect(manifest).toMatchObject({ app: 'my-closet', format: 1, appVersion: '1.0.0', schemaVersion: 5, counts });
     expect(backupFileName(NOW)).toBe('my-closet-2026-10-05.zip');
+    expect(isBackupFileName(backupFileName(NOW))).toBe(true);
+    expect(isBackupFileName('my-closet.db')).toBe(false);
     expect(countsLine({ ...counts, outfits: 1 })).toBe('36 pieces, 1 outfit and 214 days logged');
     expect([200, 840_000, 12_400_000, 1_400_000_000].map(sizeLabel)).toEqual(['1 KB', '840 KB', '12 MB', '1.4 GB']);
   });
@@ -172,6 +175,19 @@ describe('zip', () => {
     const source = sourceOf(bent);
     const entry = listEntries(source).find((e) => e.name.endsWith('cutout.webp'))!;
     expect(() => extractEntry(source, entry, () => {})).toThrow(/damaged/);
+  });
+
+  it('unpacks highly compressed data a little at a time', () => {
+    const size = 40_000_000;
+    const source = sourceOf(zipSync({ 'my-closet.db': new Uint8Array(size) }));
+    let largest = 0;
+    let total = 0;
+    extractEntry(source, listEntries(source)[0]!, (b) => {
+      largest = Math.max(largest, b.length);
+      total += b.length;
+    });
+    expect(total).toBe(size);
+    expect(largest).toBeLessThan(10_000_000);
   });
 
   it('never unpacks more than the directory promised', () => {

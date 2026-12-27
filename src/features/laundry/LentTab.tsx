@@ -1,7 +1,7 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { ArrowLeftRight, Plus, Search } from 'lucide-react-native';
 import { useRef, useState, type RefObject } from 'react';
-import { TextInput, useWindowDimensions, View } from 'react-native';
+import { TextInput, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -85,7 +85,7 @@ function LentCard({
   zoneType: ZoneType | undefined;
 }) {
   const motion = useListMotion();
-  const tile = useRef<View>(null);
+  const tile = useRef<ViewInstance>(null);
   const age = lentAge(item.lentAt, item.remindAt, new Date());
 
   return (

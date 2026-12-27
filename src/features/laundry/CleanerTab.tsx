@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { View } from 'react-native';
+import { View, type ViewInstance } from 'react-native';
 import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,7 +25,7 @@ function CleanerCard({
   zoneType: ZoneType | undefined;
 }) {
   const motion = useListMotion();
-  const tile = useRef<View>(null);
+  const tile = useRef<ViewInstance>(null);
   return (
     <Animated.View
       entering={motion.entering(index)}

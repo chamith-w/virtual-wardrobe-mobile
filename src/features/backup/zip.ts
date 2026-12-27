@@ -11,6 +11,8 @@
 import { Inflate, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 
 export const CHUNK = 256 * 1024;
+/** Deflate can grow data about a thousandfold, so it's unpacked in small bites: at most ~8 MB in memory at once. */
+const INFLATE_CHUNK = 8 * 1024;
 
 // -------------------------------------------------------------- writing --
 
@@ -171,8 +173,9 @@ export function extractEntry(source: ZipSource, entry: ZipEntry, write: (bytes: 
     if (bytes.length > 0) write(bytes);
   };
   const inflate = entry.method === 8 ? new Inflate(emit) : null;
+  const step = inflate ? INFLATE_CHUNK : CHUNK;
   for (let done = 0; done < entry.compressedSize;) {
-    const length = Math.min(CHUNK, entry.compressedSize - done);
+    const length = Math.min(step, entry.compressedSize - done);
     const bytes = readExactly(source, start + done, length);
     done += length;
     if (inflate) inflate.push(bytes, done === entry.compressedSize);

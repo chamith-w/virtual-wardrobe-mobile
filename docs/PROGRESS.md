@@ -13,7 +13,7 @@
 
 ## Phase 1: what exists
 
-- **Project:** Expo SDK 57, RN 0.86, React 19.2 with the React Compiler, TypeScript 6 strict, Expo Router with routes in `src/app`. Every native library in the spec is already installed, so later phases rarely need a new dev-client build.
+- **Project:** Expo SDK 58, RN 0.88, React 19.3 with the React Compiler, TypeScript 6 strict, Expo Router with routes in `src/app`. Every native library in the spec is already installed, so later phases rarely need a new dev-client build.
 - **Theme:** `src/theme/tokens.ts` feeds both Tailwind (`tailwind.config.ts`) and `ThemeProvider` (CSS variables via NativeWind `vars()`). System, light and dark modes, with the choice persisted through the expo-sqlite kv-store (synchronous, so there's no flash on launch). Native chrome follows via `Appearance.setColorScheme`. A Reduce Motion override sits on top of the OS setting.
 - **Fonts:** Fraunces 500 (plus italic and 600) and DM Sans 400–700, loaded per weight behind the splash screen.
 - **Primitives:** AnimatedPressable, Text, Button, IconButton, Chip, Card, Sheet, Swatch, Skeleton, EmptyState, Segmented, Toggle, Screen, SectionHeader. All of them are on show at Me → Design system.
@@ -373,6 +373,36 @@ Built across `1083fb1` (closet flow and item actions), `ef60baa` (AnimatedPressa
 109. **Import is all or nothing.** The zip is unpacked and checked in a staging folder, then swapped in. A failure puts the old closet back, and an import the app didn't survive is settled at the next launch.
 110. **Our own zip reader:** fflate's streaming unzip cut off stored files that happened to contain a zip marker, which photos can. Ours reads the zip's index and checks each file's checksum.
 111. **Every `modal` page hosts its own `BottomSheetModalProvider`** and takes its top padding from `useModalInset()`. On iOS the Wardrobes page's sheets used to open behind it.
+112. **Imported backups aren't trusted.** Image paths that don't belong to the app are cleared, virtual tables are refused, and `deleteImage()` only deletes files in the app's own image folders.
+113. **Shop pages and pictures are fetched with limits:** https only, no local network addresses (checked again after redirects), 12 seconds, 1.5 MB of a page and 15 MB for a picture.
+114. **Android cloud backup is off.** The closet stays on the phone, and the backup file is how it moves to a new one.
+115. **The remove.bg key only works in development.** It would otherwise be readable in any build made with it set. A shipped version would need a small server to hold the key.
+116. **Weather uses a rounded location,** to two decimals (about 1 km).
+117. **Backup files are cleared from the cache** at the next launch, and the copy made for an import goes as soon as it's finished or cancelled.
+118. **Permissions the app doesn't use are switched off:** microphone, "always" location and motion, and drawing over other apps.
+119. **SDK 58 keeps the `Gesture.*` builders.** The new hook gestures can't be combined with them, and bottom-sheet and victory-native use builders too.
+
+## Dependencies
+
+**Held back on purpose**
+
+| Package             | Stays on | Why                                                       |
+| ------------------- | -------- | --------------------------------------------------------- |
+| victory-native      | 42       | 43 needs a different Skia package from the one Expo ships |
+| TypeScript, ESLint  | 6, 9     | What Expo's SDK 58 template and lint config use           |
+| Tailwind/NativeWind | 3 / 4    | NativeWind 5 is still a release candidate                 |
+
+**Overrides in `package.json`:** `esbuild` for drizzle-kit's old loader (security fix), and `react-dom` pinned to the same version as `react`.
+
+**Accepted advisories (27 December 2026).** `npm audit` lists 30, down from 34, with none critical. They come from five packages with no compatible fix, and none of them is in the app's bundle:
+
+| Package                | Comes with                | Why it's accepted                                           |
+| ---------------------- | ------------------------- | ----------------------------------------------------------- |
+| `css-what`, `domutils` | react-native-svg          | Only used by its `/css` entry, which the app doesn't import |
+| `glob`, `minimatch`    | Jest, `@expo/fingerprint` | Test and build tools that only read this repo's own files   |
+| `parse5`               | jsdom, through jest-expo  | Tests only                                                  |
+
+Don't run `npm audit fix --force`: it "fixes" these by downgrading Expo and jest-expo. Dependabot alerts are on, and `.github/dependabot.yml` opens one grouped update a week, leaving out what Expo manages.
 
 ## Open questions
 

@@ -22,12 +22,14 @@ import Storage from 'expo-sqlite/kv-store';
 
 import { sqlite } from '@/db/client';
 import migrations from '@/db/migrations/migrations';
+import { rewriteImageUris } from '@/db/repair-image-uris';
 import * as schema from '@/db/schema';
+import { IMAGE_FOLDERS, ownImageUri } from '@/lib/image-uris';
 import { cancelAllLocal } from '@/lib/notifications';
 
 import { countRows, SCHEMA_VERSION } from './database';
-import { breathe, deleteQuietly, freshDirectory, openZip } from './files';
-import { DATABASE_ENTRY, entryKind, IMAGE_FOLDERS, ImportError, readManifest, type BackupManifest } from './manifest';
+import { breathe, deleteQuietly, discardPicked, freshDirectory, openZip } from './files';
+import { DATABASE_ENTRY, entryKind, ImportError, readManifest, type BackupManifest } from './manifest';
 import { extractEntry, listEntries, readText, ZipError, type ZipEntry } from './zip';
 
 export type PickedBackup = { file: File; name: string; manifest: BackupManifest; entries: ZipEntry[]; bytes: number };
@@ -43,7 +45,13 @@ export async function pickBackup(): Promise<PickedBackup | null> {
   });
   const asset = result.canceled ? null : result.assets[0];
   if (!asset) return null;
-  return inspectBackup(new File(asset.uri), asset.name);
+  const file = new File(asset.uri);
+  try {
+    return inspectBackup(file, asset.name);
+  } catch (error) {
+    discardPicked(file);
+    throw error;
+  }
 }
 
 /** Reads what a zip says it is. Throws an ImportError if it can't be restored here. */
@@ -94,7 +102,7 @@ async function unpack(backup: PickedBackup, staging: Directory, onProgress: (sha
       to.create({ intermediates: true });
       const handle = to.open(FileMode.WriteOnly);
       try {
-        extractEntry(zip, entry, (bytes) => handle.writeBytes(bytes));
+        extractEntry(zip, entry, (bytes) => handle.writeBytesSync(bytes));
       } finally {
         handle.close();
       }
@@ -109,13 +117,15 @@ async function unpack(backup: PickedBackup, staging: Directory, onProgress: (sha
   }
 }
 
-/** Checks the staged database against the manifest and brings it up to this app's version. */
+/** Checks the staged database against the manifest, brings it up to this app's version and drops foreign image paths. */
 async function checkDatabase(staged: SQLiteDatabase, manifest: BackupManifest) {
+  // Nothing in a file from elsewhere gets to call SQL functions with side effects.
+  staged.execSync('PRAGMA trusted_schema = OFF');
   const health = staged.getFirstSync<{ quick_check: string }>('PRAGMA quick_check(1)');
   if (health?.quick_check !== 'ok') throw new ImportError('damaged');
   // We never create these; in a file from elsewhere they could run on their own.
   const odd = staged.getFirstSync<{ n: number }>(
-    "SELECT count(*) AS n FROM sqlite_master WHERE type IN ('trigger', 'view')",
+    "SELECT count(*) AS n FROM sqlite_master WHERE type IN ('trigger', 'view') OR sql LIKE 'CREATE VIRTUAL%'",
   );
   if (odd?.n !== 0) throw new ImportError('damaged');
 
@@ -129,6 +139,10 @@ async function checkDatabase(staged: SQLiteDatabase, manifest: BackupManifest) {
   const found = countRows(stagedDb);
   if (found.wardrobes < 1 || found.items !== manifest.counts.items || found.outfits !== manifest.counts.outfits)
     throw new ImportError('damaged');
+
+  // Photos are only ever ours: a web address or another file's path is dropped.
+  const root = Paths.document.uri;
+  rewriteImageUris(stagedDb, (uri) => ownImageUri(uri, root));
 }
 
 async function moveFolder(from: Directory, toParent: Directory, name: string) {
@@ -187,6 +201,7 @@ export async function restoreBackup(backup: PickedBackup, onProgress: (share: nu
   } finally {
     staged?.closeSync();
     deleteQuietly(staging);
+    discardPicked(backup.file);
   }
 
   // Reminders belonged to the old closet; the new one's are scheduled after the reload.

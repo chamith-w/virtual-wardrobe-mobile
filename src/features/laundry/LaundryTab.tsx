@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Droplets } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { Gesture, GestureDetector, ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -131,7 +131,7 @@ function Basket({
   washing: boolean;
   hot: SharedValue<number>;
   drops: SharedValue<number>;
-  basketRef: RefObject<View | null>;
+  basketRef: RefObject<ViewInstance | null>;
 }) {
   const { colors } = useTheme();
   const reduced = useMotionReduced();
@@ -294,8 +294,8 @@ function Ghost({
 export function LaundryTab({ worn, pile }: { worn: OutPiece[]; pile: OutPiece[] }) {
   const reduced = useMotionReduced();
   const insets = useSafeAreaInsets();
-  const rootRef = useRef<View>(null);
-  const basketRef = useRef<View>(null);
+  const rootRef = useRef<ViewInstance>(null);
+  const basketRef = useRef<ViewInstance>(null);
 
   const [ghost, setGhost] = useState<OutPiece | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);

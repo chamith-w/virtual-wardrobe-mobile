@@ -1,6 +1,6 @@
 import { ChevronDown, Layers, Trash2, WandSparkles } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View, type ViewInstance } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -354,8 +354,8 @@ export function PlannerScreen({ initialDay }: { initialDay?: DayKey }) {
   };
 
   // -------------------------------------------------- drag from the dock --
-  const rootRef = useRef<View>(null);
-  const gridRef = useRef<View>(null);
+  const rootRef = useRef<ViewInstance>(null);
+  const gridRef = useRef<ViewInstance>(null);
   const [ghost, setGhost] = useState<OutfitSummary | null>(null);
   const dragging = useRef<string | null>(null);
   const gx = useSharedValue(0);

@@ -1,6 +1,8 @@
 import { Asset } from 'expo-asset';
 import { Directory, File, Paths } from 'expo-file-system';
 
+import { isStoredImageUri } from './image-uris';
+
 /**
  * Garment images live in the app's documents directory — never in SQLite.
  * Layout: documents/items/<itemId>/{original,cutout,thumb}.<ext>, outfit
@@ -35,14 +37,14 @@ export async function copyBundledAsset(moduleId: number, dest: File): Promise<st
   return dest.uri;
 }
 
-/** Deletes one stored image by URI, if it's still there. */
+/** Deletes one stored image by URI, if it's still there. Anything that isn't one of our images is left alone. */
 export function deleteImage(uri: string | null | undefined) {
-  if (!uri) return;
+  if (!uri || !isStoredImageUri(uri, Paths.document.uri)) return;
   try {
     const file = new File(uri);
     if (file.exists) file.delete();
   } catch {
-    // Already gone, or not ours to delete.
+    // Already gone.
   }
 }
 

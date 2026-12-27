@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import type { View } from 'react-native';
+import type { ViewInstance } from 'react-native';
 
 import { useItemTransition } from '@/store/itemTransition';
 import { useWardrobeView } from '@/store/wardrobeView';
@@ -10,7 +10,7 @@ type Openable = { id: string; wardrobeId: string | null; thumbUri: string | null
 
 export type OpenItemOptions = {
   /** The thumbnail that was tapped; the hero flies out of it. */
-  from?: View | null;
+  from?: ViewInstance | null;
   /**
    * Where the hero flies back to on close, when it isn't `from` (quick sheet →
    * closet spot). Null means there's nowhere to fly back to: the page fades.
@@ -21,7 +21,7 @@ export type OpenItemOptions = {
 };
 
 /** Window rect of a view, or null if it isn't laid out. */
-export function measureRect(view: View | null | undefined): Promise<Rect | null> {
+export function measureRect(view: ViewInstance | null | undefined): Promise<Rect | null> {
   return new Promise((resolve) => {
     if (!view) return resolve(null);
     view.measureInWindow((x, y, width, height) => resolve(width > 0 && height > 0 ? { x, y, width, height } : null));

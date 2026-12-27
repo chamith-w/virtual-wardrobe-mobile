@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react-native';
 import { useRef, type Ref } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, type ViewInstance } from 'react-native';
 
 import { Button, Chip, Cutout, Sheet, Text, type SheetRef } from '@/components/ui';
 import type { Zone } from '@/db/schema';
@@ -28,10 +28,10 @@ function QuickSheetBody({
 }: {
   item: ClosetItem;
   zones: Zone[];
-  onOpenDetails: (item: ClosetItem, thumb: View | null) => void;
+  onOpenDetails: (item: ClosetItem, thumb: ViewInstance | null) => void;
 }) {
   const wornToday = useWornToday(item.id);
-  const thumb = useRef<View>(null);
+  const thumb = useRef<ViewInstance>(null);
   const hidden = useHiddenForHero(item.id);
   const zone = zones.find((z) => z.id === item.zoneId);
   const otherZones = zones.filter((z) => z.wardrobeId === item.wardrobeId);
@@ -130,7 +130,7 @@ export function ItemQuickSheet({
   ref: Ref<SheetRef>;
   item: ClosetItem | undefined;
   zones: Zone[];
-  onOpenDetails: (item: ClosetItem, thumb: View | null) => void;
+  onOpenDetails: (item: ClosetItem, thumb: ViewInstance | null) => void;
   onDismiss: () => void;
 }) {
   return (

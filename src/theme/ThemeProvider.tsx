@@ -37,7 +37,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Native chrome (keyboard, alerts, pickers) follows the in-app choice too.
-    Appearance.setColorScheme(preference === 'system' ? 'unspecified' : preference);
+    Appearance.setColorScheme(preference === 'system' ? 'auto' : preference);
   }, [preference]);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 import '@/global.css';
+import '@/lib/skia-view-ids';
 
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { useFonts } from 'expo-font';
@@ -16,6 +17,7 @@ import { openItem } from '@/features/items/openItem';
 import { useAfterImport } from '@/features/backup/useAfterImport';
 import { usePlanReminderSync } from '@/features/planner/usePlanReminderSync';
 import { configureNotifications, useNotificationResponses } from '@/lib/notifications';
+import { screenStatusBar } from '@/lib/status-bar';
 import { appFonts } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
@@ -57,7 +59,14 @@ function AppStack() {
   return (
     <NavigationThemeProvider value={navigationTheme}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+      {/* iOS takes the status bar style from the screen on top, so <StatusBar> alone misses pushed screens and modals. */}
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+          ...screenStatusBar(isDark ? 'light' : 'dark'),
+        }}
+      >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="design-system" options={{ presentation: 'modal' }} />

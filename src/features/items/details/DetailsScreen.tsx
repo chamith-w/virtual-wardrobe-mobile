@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, IconButton, Text, useModalInset } from '@/components/ui';
@@ -45,7 +45,7 @@ export function DetailsScreen({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const modalTop = useModalInset();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const [tried, setTried] = useState(false);
   const { brands, tags } = useVocabulary();
   const errors = tried ? validateDraft(draft) : {};

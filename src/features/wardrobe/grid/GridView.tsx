@@ -1,7 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { Check } from 'lucide-react-native';
 import { memo, useEffect, useRef, type ReactNode } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View, type ViewInstance } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,7 +36,7 @@ type CardProps = {
   selecting: boolean;
   selected: boolean;
   /** `view` is the cutout's box, measured for the detail transition. */
-  onPress: (item: ClosetItem, view: View | null) => void;
+  onPress: (item: ClosetItem, view: ViewInstance | null) => void;
   onLongPress: (item: ClosetItem) => void;
 };
 
@@ -77,7 +77,7 @@ const GridCard = memo(function GridCard({
 }: CardProps) {
   const reduced = useMotionReduced();
   const rise = useSharedValue(index < RISE_COUNT ? 0 : 1);
-  const cutoutBox = useRef<View>(null);
+  const cutoutBox = useRef<ViewInstance>(null);
   const hidden = useHiddenForHero(item.id);
 
   useEffect(() => {
@@ -183,7 +183,7 @@ export type GridViewProps = {
   empty: ReactNode;
   /** Ids picked in multi-select, or null when not selecting. */
   selection: ReadonlySet<string> | null;
-  onOpenItem: (item: ClosetItem, view: View | null) => void;
+  onOpenItem: (item: ClosetItem, view: ViewInstance | null) => void;
   /** Long press: starts multi-select with this piece (or toggles it). */
   onSelectItem: (item: ClosetItem) => void;
 };

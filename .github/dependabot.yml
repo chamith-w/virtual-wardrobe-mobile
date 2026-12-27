@@ -1,0 +1,37 @@
+# Weekly dependency updates, grouped into one pull request.
+#
+# Expo decides the versions of the packages ignored here: each SDK is tested with
+# one set, and anything else can break the native build. Update those with
+# `npx expo install --fix`, or by moving to a new SDK. Vulnerability alerts still
+# cover them.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Major versions need a person. See "Held back" in docs/PROGRESS.md.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'expo'
+      - dependency-name: 'expo-*'
+      - dependency-name: 'react'
+      - dependency-name: 'react-dom'
+      - dependency-name: 'react-native'
+      - dependency-name: 'react-native-*'
+      - dependency-name: '@react-native/*'
+      - dependency-name: '@shopify/*'
+      - dependency-name: '@types/react'
+      - dependency-name: '@types/jest'
+      - dependency-name: 'eslint-config-expo'
+      - dependency-name: 'jest'
+      - dependency-name: 'jest-expo'
+      - dependency-name: 'typescript'

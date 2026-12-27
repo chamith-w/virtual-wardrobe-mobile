@@ -1,4 +1,4 @@
-import { rebaseImageUri } from './image-uris';
+import { isStoredImageUri, ownImageUri, rebaseImageUri } from './image-uris';
 
 const container = (id: string) => `file:///var/mobile/Containers/Data/Application/${id}/Documents/`;
 const OLD = container('7EB66368-DA2D-493E-9672-D978D883E8EF');
@@ -32,4 +32,33 @@ describe('rebaseImageUri', () => {
     const cached = OLD.replace('Documents', 'Library/Caches') + 'items/a.png';
     expect(rebaseImageUri(cached, NOW)).toBe(cached);
   });
+});
+
+describe('image paths from an imported backup', () => {
+  it.each(['items/a1/thumb.webp', 'wishlist/wish-silk-scarf.webp', 'outfits/o1-mvjlyv9r.png', 'logs/p1.jpg'])(
+    'keeps %s, moved to this phone',
+    (path) => {
+      expect(ownImageUri(OLD + path, NOW)).toBe(NOW + path);
+      expect(isStoredImageUri(NOW + path, NOW)).toBe(true);
+    },
+  );
+
+  it.each([
+    'https://evil.example/items/pixel.png',
+    'https://evil.example/Documents/items/pixel.png',
+    `${NOW}SQLite/my-closet.db`,
+    `${NOW}items/../SQLite/my-closet.db`,
+    `${OLD}items/../SQLite/my-closet.db`,
+    `${NOW}items/a1/%2e%2e/x.png`,
+    `${NOW}items`,
+    NOW,
+    'file:///etc/hosts',
+    'data:image/png;base64,AA',
+    '',
+  ])('drops %s', (uri) => {
+    expect(ownImageUri(uri, NOW)).toBeNull();
+    expect(isStoredImageUri(uri, NOW)).toBe(false);
+  });
+
+  it('leaves an empty column empty', () => expect(ownImageUri(null, NOW)).toBeNull());
 });

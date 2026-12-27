@@ -12,8 +12,12 @@ import { useMotionReduced } from '@/theme/motion';
 import { useTheme } from '@/theme/ThemeProvider';
 import { durations, springs } from '@/theme/tokens';
 
+import { pageStep } from './paging';
+
 const ZOOM_STEP = 1.65;
 const ZOOM_MAX = 3;
+/** How far (pt) a finger may drift across a double tap. */
+const TAP_SLOP = 30;
 const DISC_RATIO = 300 / 260;
 /** Stage height ÷ width (260 × 312 in ItemDetail.dc.html). */
 export const STAGE_ASPECT = 1.2;
@@ -170,13 +174,14 @@ export function DetailStage({
     .onEnd((e) => {
       if (scale.get() > 1.05) return;
       swipe.set(withSpring(0, springs.gentle));
-      if (Math.abs(e.translationX) > 60 || Math.abs(e.velocityX) > 650) {
-        scheduleOnRN(onSwipe, e.translationX < 0 ? 1 : -1);
-      }
+      const step = pageStep(e.translationX, e.velocityX);
+      if (step !== 0) scheduleOnRN(onSwipe, step);
     });
 
+  // Without a limit, a quick swipe still counts as a possible tap, which holds the pan back until the finger lifts.
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
+    .maxDistance(TAP_SLOP)
     .onEnd(() => {
       scheduleOnRN(toggleZoom);
     });
