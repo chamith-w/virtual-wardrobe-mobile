@@ -10,7 +10,7 @@ One prompt per phase of `docs/SPEC.md`. Each brief is self-contained, so you can
 | 4     | [phase-4.md](phase-4.md) | Item states: laundry basket, lent and reminders, dry cleaner, storage, multiple wardrobes ✅ Done |
 | 5     | [phase-5.md](phase-5.md) | Outfits: builder canvas, shuffle, snapshots, outfits list ✅ Done                                 |
 | 6     | [phase-6.md](phase-6.md) | Today and Planner: weather, suggestion engine, calendar, wear logging ✅ Done                     |
-| 7     | [phase-7.md](phase-7.md) | Me hub: insights, declutter, packing, seasonal rotation, wishlist, backup                         |
+| 7     | [phase-7.md](phase-7.md) | Me hub: insights, declutter, packing, seasonal rotation, wishlist, backup ✅ Done                 |
 | 8     | [phase-8.md](phase-8.md) | Polish: onboarding, signature-motion audit, reduce motion, a11y, performance                      |
 
 ## How to use them

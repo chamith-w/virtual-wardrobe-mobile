@@ -1,24 +1,23 @@
 import { useState, type RefObject } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import {
-  AnimatedPressable,
-  Button,
-  CheckBadge,
-  Cutout,
-  SearchField,
-  Sheet,
-  Text,
-  type SheetRef,
-} from '@/components/ui';
+import { Button, SearchField, Sheet, Text, type SheetRef } from '@/components/ui';
 import { CATEGORY_LABEL } from '@/features/items/catalog';
+import { PieceTile, pieceTileWidth } from '@/features/items/components/PieceTile';
 import type { LookItem } from '@/features/suggestions/useLookItems';
-import { haptics } from '@/lib/haptics';
 
 /** At most this many tiles; search narrows the rest (as "Lend something" does). */
 const SHOWN = 48;
 
-function PickerBody({ candidates, onAdd }: { candidates: readonly LookItem[]; onAdd: (ids: string[]) => void }) {
+function PickerBody({
+  candidates,
+  prompt,
+  onAdd,
+}: {
+  candidates: readonly LookItem[];
+  prompt: string;
+  onAdd: (ids: string[]) => void;
+}) {
   const { width } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -29,7 +28,7 @@ function PickerBody({ candidates, onAdd }: { candidates: readonly LookItem[]; on
       return words.every((w) => hay.includes(w));
     })
     .slice(0, SHOWN);
-  const tile = Math.floor((width - 40 - 3 * 8) / 4);
+  const tile = pieceTileWidth(width);
   const n = picked.size;
 
   return (
@@ -45,35 +44,20 @@ function PickerBody({ candidates, onAdd }: { candidates: readonly LookItem[]; on
         {matches.map((p) => {
           const on = picked.has(p.id);
           return (
-            <AnimatedPressable
+            <PieceTile
               key={p.id}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
-              accessibilityLabel={p.name}
-              haptic="none"
-              onPress={() => {
-                haptics.tap();
+              piece={p}
+              width={tile}
+              selected={on}
+              onToggle={() =>
                 setPicked((prev) => {
                   const next = new Set(prev);
                   if (on) next.delete(p.id);
                   else next.add(p.id);
                   return next;
-                });
-              }}
-              scaleTo={0.94}
-              className={[
-                'items-center justify-center rounded-[16px] bg-surface-tinted',
-                on ? 'border-2 border-ink' : '',
-              ].join(' ')}
-              style={{ width: tile, height: tile * 1.15 }}
-            >
-              <Cutout uri={p.thumbUri} width={tile * 0.72} height={tile * 0.86} />
-              {on ? (
-                <View className="absolute right-1 top-1">
-                  <CheckBadge />
-                </View>
-              ) : null}
-            </AnimatedPressable>
+                })
+              }
+            />
           );
         })}
       </View>
@@ -83,7 +67,7 @@ function PickerBody({ candidates, onAdd }: { candidates: readonly LookItem[]; on
         </Text>
       ) : null}
       <Button
-        label={n === 0 ? 'Pick what you wore' : `Add ${n} ${n === 1 ? 'piece' : 'pieces'}`}
+        label={n === 0 ? prompt : `Add ${n} ${n === 1 ? 'piece' : 'pieces'}`}
         fullWidth
         disabled={n === 0}
         className="mt-5"
@@ -93,19 +77,26 @@ function PickerBody({ candidates, onAdd }: { candidates: readonly LookItem[]; on
   );
 }
 
-/** Add pieces to a log that weren't in the outfit (a swap). Opens on top of the log sheet. */
+/** Tick any number of pieces: what else you wore (on top of the log sheet), or what to pack. */
 export function PiecePickerSheet({
   ref,
+  eyebrow = 'Log',
+  title = 'Add what you wore',
+  prompt = 'Pick what you wore',
   candidates,
   onAdd,
 }: {
   ref: RefObject<SheetRef | null>;
+  eyebrow?: string;
+  title?: string;
+  /** The button before anything is ticked. */
+  prompt?: string;
   candidates: readonly LookItem[];
   onAdd: (ids: string[]) => void;
 }) {
   return (
-    <Sheet ref={ref} eyebrow="Log" title="Add what you wore" snapPoints={['80%']} scrollable stackBehavior="push">
-      <PickerBody candidates={candidates} onAdd={onAdd} />
+    <Sheet ref={ref} eyebrow={eyebrow} title={title} snapPoints={['80%']} scrollable stackBehavior="push">
+      <PickerBody candidates={candidates} prompt={prompt} onAdd={onAdd} />
     </Sheet>
   );
 }

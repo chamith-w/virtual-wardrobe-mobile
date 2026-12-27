@@ -6,6 +6,7 @@
  * `statusChanged` haptic and cancels a lend reminder when the piece comes back.
  */
 import { db } from '@/db/client';
+import { syncLendReminders } from '@/features/notifications/lendReminders';
 import {
   cancelLocal,
   ensureNotificationPermission,
@@ -14,8 +15,20 @@ import {
 } from '@/lib/notifications';
 import { haptics, type HapticName } from '@/lib/haptics';
 
+import { usePreferences } from '@/store/preferences';
+
 import type { ArchiveReason, ItemStatus } from './catalog';
-import { applyItemsStatus, applyItemStatus, moveItemsInto, setLentTo, setRemindAt } from './mutations';
+import {
+  applyItemsStatus,
+  applyItemStatus,
+  moveItemsInto,
+  putBack,
+  restoreArchivedItem,
+  setLentTo,
+  setRemindAt,
+  takeReceipt,
+  type PlacementReceipt,
+} from './mutations';
 import { reminderContent, reminderId } from './reminders';
 import type { StatusExtra } from './status';
 import type { BatchPlan, StatusPlan } from './transitions';
@@ -74,6 +87,35 @@ export function archiveItem(itemId: string, reason: ArchiveReason, note: string)
   return setItemStatus(itemId, 'archived', { archivedReason: reason, archivedNote: note });
 }
 
+/** Me → Donated & sold: an archived piece comes back where it was. */
+export function restoreItem(itemId: string): StatusPlan | null {
+  const plan = db.transaction((tx) => restoreArchivedItem(tx, itemId));
+  if (plan?.ok) feel();
+  return plan;
+}
+
+export type UndoableBatch = { plan: BatchPlan; receipt: PlacementReceipt };
+
+/** Moves pieces into or out of Storage, with a receipt to put them back exactly (seasonal rotation). */
+export function storeItems(ids: readonly string[], direction: 'away' | 'back'): UndoableBatch {
+  const result = db.transaction((tx) => {
+    const receipt = takeReceipt(tx, ids);
+    const plan = applyItemsStatus(tx, ids, direction === 'away' ? 'storage' : 'in_wardrobe');
+    const moved = new Set(plan.updates.flatMap((u) => u.ids));
+    return { plan, receipt: receipt.filter((r) => moved.has(r.id)) };
+  });
+  if (result.receipt.length > 0) feel();
+  cleanUp(result.plan.cancelReminders);
+  return result;
+}
+
+/** Undoes a move or an archive: every piece goes back to exactly how it was. */
+export function undoPlacement(receipt: PlacementReceipt, options: Options = {}) {
+  if (receipt.length === 0) return;
+  db.transaction((tx) => putBack(tx, receipt));
+  feel(options.haptic);
+}
+
 type LentPiece = { id: string; name: string; lentTo: string | null; lentAt: Date | null };
 
 export type ReminderResult = 'on' | 'off' | Exclude<NotificationPermission, 'granted'>;
@@ -92,13 +134,19 @@ export async function setLendReminder(item: LentPiece, at: Date | null): Promise
   if (permission !== 'granted') return permission;
   await scheduleLocal(reminderId(item.id), at, reminderContent(item, at));
   setRemindAt(item.id, at);
+  // Asking for one reminder while they're all paused (Me → Notifications) resumes them.
+  const preferences = usePreferences.getState();
+  if (!preferences.lendReminders) {
+    preferences.setLendReminders(true);
+    await syncLendReminders(true);
+  }
   return 'on';
 }
 
 /** Renames the borrower, rewording a pending reminder ("Ask Nadia…") to match. */
 export function renameBorrower(item: LentPiece & { remindAt: Date | null }, name: string) {
   setLentTo(item.id, name);
-  if (item.remindAt && item.remindAt > new Date()) {
+  if (usePreferences.getState().lendReminders && item.remindAt && item.remindAt > new Date()) {
     const renamed = { ...item, lentTo: name.trim() || null };
     void scheduleLocal(reminderId(item.id), item.remindAt, reminderContent(renamed, item.remindAt)).catch(() => {});
   }

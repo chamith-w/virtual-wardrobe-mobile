@@ -10,18 +10,18 @@ export const REMINDER_HOUR = 10;
 /** The spec's default: two weeks after lending. */
 export const DEFAULT_REMINDER_DAYS = 14;
 
-const PREFIX = 'lend-reminder:';
+export const REMINDER_PREFIX = 'lend-reminder:';
 
 /**
  * One notification per piece, with an id derived from the item, so it can be
  * cancelled or replaced without storing the id anywhere.
  */
 export function reminderId(itemId: string): string {
-  return `${PREFIX}${itemId}`;
+  return `${REMINDER_PREFIX}${itemId}`;
 }
 
 export function itemIdFromReminder(id: string): string | null {
-  return id.startsWith(PREFIX) && id.length > PREFIX.length ? id.slice(PREFIX.length) : null;
+  return id.startsWith(REMINDER_PREFIX) && id.length > REMINDER_PREFIX.length ? id.slice(REMINDER_PREFIX.length) : null;
 }
 
 /** `day` at the reminder hour, local time. */

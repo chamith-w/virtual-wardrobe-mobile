@@ -8,8 +8,8 @@
 | 4     | Item states: laundry basket, lent, storage, empty hangers, multiple wardrobes        | ✅ Done |
 | 5     | Outfits: builder canvas, shuffle, snapshots, outfits list                            | ✅ Done |
 | 6     | Today + Planner: weather, suggestion engine, calendar, wear logging                  | ✅ Done |
-| 7     | Me hub: insights, declutter, packing, wishlist, notifications, backup/export         | ⏳ Next |
-| 8     | Polish: signature animations, empty states, reduce motion, a11y + perf pass          |         |
+| 7     | Me hub: insights, declutter, packing, wishlist, notifications, backup/export         | ✅ Done |
+| 8     | Polish: signature animations, empty states, reduce motion, a11y + perf pass          | ⏳ Next |
 
 ## Phase 1: what exists
 
@@ -218,6 +218,38 @@ Built across `1083fb1` (closet flow and item actions), `ef60baa` (AnimatedPressa
 
   Taps, drags and sheets couldn't be driven headless, so **Wear this, Shuffle, Edit, the dock drag, Suggest, the log sheet, the selfie camera, the location prompt and the reminder were not exercised by hand.**
 
+## Phase 7: what exists
+
+**Audit at the start:** the laundry, lent and cleaner links, most settings rows, the plan reminder, `fetchDailyRange()`, archiving with a reason, and the trips and wishlist tables with seed rows were there. Insights, declutter, packing lists, rotation, the wishlist screens, the zone editor, a notifications page, and backup and import were missing, and archived pieces couldn't be found again.
+
+**Needs a dev-client rebuild** (`npm run ios`): `expo-sharing` and `expo-document-picker` are new native modules. `fflate` is plain JS. **Restart Metro** too: migration `0004_declutter_snooze` adds `items.snoozed_until`.
+
+- **Hub (`features/me`, Me.dc.html):** "Your closet" with piece and wardrobe counts, eight tiles with live captions (Laundry, Lent out, Dry cleaner, Declutter, Packing, Wishlist, Rotate season, Donated & sold), then Insights, then Settings.
+- **Insights (`features/insights`, maths in `compute.ts`):**
+  - worn in the last 30 or 90 days, against the period before
+  - a palette ring (Skia): tap a colour, on the ring or in the legend, and the ring turns to it
+  - pieces by category, the most and least worn, and the best cost per wear
+  - spending per month (victory-native): tap a month to read it
+- **Declutter (`features/declutter`, Declutter.dc.html):** a deck of pieces unworn for 90+ days, up to ten a round. Right keeps, left donates, up sells, down is for later, with stamps, haptics, buttons for the same four choices, Undo and a summary. Today's Forgotten tile opens it.
+- **Donated & sold (`features/archive`):** everything archived, by reason, with Restore.
+- **Packing (`features/packing`, Packing.dc.html):** trips with a city search and dates; a list grouped by kind, with quantities, ticks and a progress ring; the forecast for the trip's own days, or the date it opens; suggestions with a reason each; the outfits planned on those days, which can join the list; and **Plan outfits**, which opens the Planner on the first day. Today's trip card opens the list.
+- **Seasonal rotation (`features/rotation`):** one sheet, both ways: pack the off-season away, or bring the season back. Preview, leave pieces out, confirm, Undo.
+- **Wishlist (`features/wishlist`):** add from a link, a photo or just a name. "Pairs with N pieces you own" uses the engine's colour harmony. **I bought it** opens the details form filled in and hangs the piece in the wardrobe.
+- **Notifications:** one sheet with the plan reminder, the lend reminders and what's coming up. All local.
+- **Zone layout (`wardrobe/manage/ZoneLayoutScreen`):** add, rename, reorder and remove zones for each wardrobe.
+- **Backup (`features/backup`):** **Back up & export** writes one zip (manifest, database, every photo) and opens the share sheet. **Import** checks the zip first, asks before replacing anything, and restores in a way that can be rolled back.
+- **Shared pieces:** `Field`, `BackHeader`, `ReorderList`, `GrowBar`, `ProgressRing` and `useModalInset` in `components/ui`; `Sheet` has `locked`, and scrolling sheets now fit their content.
+- **Tests (547):** insights, declutter queue and snooze, rotation both ways, packing list and suggestions, the forecast window, wishlist links and drafts, zones, lend reminders, the zip reader and writer, and the manifest (including a newer version being refused).
+- **Checked in the iOS Simulator** (iPhone 17 Pro Max, light and dark), by calling the real buttons' handlers through the debugger:
+  - **Insights against raw SQL:** 22 of 36 pieces worn in 30 days (61%), 28 in the 30 before (78%), $463 since July, socks at $0.23 a wear. All match.
+  - **Rotation:** three pieces to Storage and two back, each undone, with the rows compared every time.
+  - **Declutter:** a full round with an undo; the database had exactly those decisions. A restore worked.
+  - **Packing:** a new Copenhagen trip with live forecast, suggestions, and an outfit added.
+  - **Wishlist:** a wish filled in from a local test page, and one bought.
+  - **Backup:** exported a changed closet, deleted and reinstalled the app, imported. No difference in the whole database dump, and all 122 photos identical.
+
+  **Not exercised:** real touches (swiping the declutter cards, dragging zones and wardrobes), the system share sheet and file picker, notification permission prompts, VoiceOver, and anything on Android.
+
 ## Decisions
 
 1. **Routes live in `src/app`.** That's the SDK 57 template default and what `AGENTS.md` expects. Everything else follows the spec's feature folders under `src/`.
@@ -326,11 +358,26 @@ Built across `1083fb1` (closet flow and item actions), `ef60baa` (AnimatedPressa
 94. **`placeLook`** lays out a whole look at once. Knitwear worn over a dress or another top takes the layer's spot instead of covering it. The cards, the journal, the builder's preload and saved suggestions all use it.
 95. **Metro's cache is keyed on the migration SQL** (`cacheVersion` in `metro.config.js`). Babel inlines each `.sql` file into `migrations.js`, so without this Metro kept serving drizzle-kit's empty placeholder for 0003 even after restarts, and the app crashed at launch. Now a restart picks up any new or edited migration.
 96. **Image URIs are re-pointed at launch.** They're stored as absolute paths, and iOS gives the app a new container path on a reinstall, some updates and a restore, which left every garment blank although the files were still there. `DatabaseGate` runs `repairImageUris()` before any screen reads a URI; it writes only rows whose path moved and keeps `updatedAt`.
+97. **One new column, `items.snoozed_until`.** Keep in Declutter sets it 90 days ahead. Declutter, the hub and Today's Forgotten share one rule (`isForgotten`).
+98. **Coming out of storage also resets those 90 days**, whichever way a piece leaves. Otherwise every winter coat counted as forgotten the moment it was brought back.
+99. **"Donated & sold" is the eighth tile.** Restore puts a piece back in the wardrobe and zone it left. This settles old open question 2.
+100. **Insights sit on the Me page** rather than behind a tile. Archived pieces leave the counts, but what they cost stays in spending.
+101. **Spending covers one currency**, the one in Settings, with a note counting pieces priced in others. Changing the currency converts nothing.
+102. **Later writes nothing.** The piece stays on the list but isn't dealt again in the same visit. Undo restores the row exactly, including its snooze.
+103. **Rotation splits the year in two** (spring and summer, autumn and winter), flipped south of the equator by the weather's place. Only pieces hanging in the wardrobe move; anything lent or in the wash stays put.
+104. **Packing quantities are per piece.** A piece's own line overrules the outfit it came with. Suggestions skip pieces that don't suit the forecast, and say when one is at the cleaner or in the wash.
+105. **The forecast window is counted in UTC**, as Open-Meteo does. Using the phone's date asked for a day too many in the early hours east of Greenwich, and the service refused the whole request.
+106. **Shop pages are read only when "Fill in from the page" is tapped**, from the phone itself. It never overwrites what's typed, and the picture goes through the same cutout as a photo.
+107. **Pausing lend reminders keeps their dates**, so switching them back on reschedules them.
+108. **A backup holds the closet, not the settings.** Theme, units and similar stay with the phone. The zip isn't encrypted.
+109. **Import is all or nothing.** The zip is unpacked and checked in a staging folder, then swapped in. A failure puts the old closet back, and an import the app didn't survive is settled at the next launch.
+110. **Our own zip reader:** fflate's streaming unzip cut off stored files that happened to contain a zip marker, which photos can. Ours reads the zip's index and checks each file's checksum.
+111. **Every `modal` page hosts its own `BottomSheetModalProvider`** and takes its top padding from `useModalInset()`. On iOS the Wardrobes page's sheets used to open behind it.
 
 ## Open questions
 
 1. **Real garment photos:** the owner plans to upload cutouts and photos. They can now go through the add flow, or replace the placeholders in `assets/seed/` (keep the slugs; originals go in `assets/seed/originals/<slug>.jpg`).
-2. **Archived pieces** leave every view. Where should they be listed and restored from? Proposal: Me → Insights or a "Donated & sold" list in phase 7.
+2. **Archived pieces:** settled in phase 7 (decision 99).
 3. **Closet tap:** it opens the quick sheet first (as the prototype does) rather than going straight to detail. Say if you'd rather skip the sheet.
 4. **Android builds but is untested.** The first debug build (arm64, 27 December 2026) succeeded, including the Kotlin side of `modules/subject-segmentation`. No run on a phone or emulator is recorded yet. Check background removal first, including the ML Kit model download on first use.
 5. **A category classifier** could plug into `setGarmentClassifier` later (an on-device image-labelling model, or a server). Worth it?
@@ -340,6 +387,8 @@ Built across `1083fb1` (closet flow and item actions), `ef60baa` (AnimatedPressa
    - **Phase 5:** drag, pinch, rotate, the handle, snapping, the trash, dragging from the tray and the save flow.
    - **Phase 6:** Wear this, Logged (undo), Shuffle, Edit, the carousel snapping, the Planner dock drag onto days, Suggest, the log sheet and its piece picker, and the selfie camera.
 
+   - **Phase 7:** swiping the declutter cards in all four directions, dragging zones and wardrobes to reorder, sharing a backup to Files, and picking it again in Import.
+
    These have only been checked in code and unit tests. Please try them on an iPhone and on Android, which now builds (the "smooth on mid-range Android" check is still open).
 
 9. **Snapshot shadows in dark mode:** they carry the light theme's warm shadow, which is subtle on the dark tint. Rendering a second, dark version is easy if you'd rather have it.
@@ -348,11 +397,11 @@ Built across `1083fb1` (closet flow and item actions), `ef60baa` (AnimatedPressa
 12. **Occasion on Today:** the engine takes an occasion, but Today has no picker; it uses the pieces' agreement instead. Add Work / Weekend / Evening chips above the cards?
 13. **Location prompt:** the explainer → system prompt → forecast path hasn't been tried on a device (the Simulator check used a city). The first run on your phone is its first real test.
 14. **Auto-laundry defaults** for categories the brief didn't list (decision 82). Adjust in Me → Settings, or say and I'll change the defaults.
+15. **Encrypted backups:** the zip can be opened by anyone who has it, photos included. Worth adding a password?
 
-## Next: phase 7
+## Next: phase 8
 
-See `docs/phases/phase-7.md`: the Me hub, with insights, declutter, packing lists, seasonal rotation, the wishlist, notifications, settings and backup. Ready to build on:
+See `docs/phases/phase-8.md`: onboarding, the signature-motion audit, reduce motion, accessibility and performance. Carry over from phase 7:
 
-- The weather service: `fetchDailyRange()` gives a trip's forecast, and `suggestions/engine.ts` with `suggestForDay` can suggest outfits per trip day.
-- The Settings rows for weather, auto-laundry and the plan reminder.
-- Interim links that should move to their new screens: Today's Forgotten tile (to Declutter) and trip card (to the packing list).
+- The hand tests in open question 8, on an iPhone first, then on Android.
+- A VoiceOver pass over the new screens. Labels and button alternatives are in place but haven't been listened to.

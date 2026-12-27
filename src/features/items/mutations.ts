@@ -8,7 +8,15 @@ import { cleanName } from '@/lib/text';
 import type { ItemStatus } from './catalog';
 import { zoneAfterCategoryChange, type PlacedItem } from './placement';
 import { LENT_TO_MAX, type StatusExtra } from './status';
-import { planBatch, planMove, planStatus, type BatchPlan, type PlacementContext, type StatusPlan } from './transitions';
+import {
+  planBatch,
+  planMove,
+  planRestore,
+  planStatus,
+  type BatchPlan,
+  type PlacementContext,
+  type StatusPlan,
+} from './transitions';
 
 type Executor = Pick<typeof db, 'select' | 'update'>;
 
@@ -111,6 +119,50 @@ export function moveItemsInto(ex: Executor, ids: readonly string[], wardrobeId: 
   const plan = planBatch(placedItems(ex, ids), (item) => planMove(item, wardrobeId, ctx, now));
   writeBatch(ex, plan);
   return plan;
+}
+
+/** Brings an archived piece back to its wardrobe, clearing why it left. */
+export function restoreArchivedItem(ex: Executor, id: string, now = new Date()): StatusPlan | null {
+  const item = placedItem(ex, id);
+  if (!item) return null;
+  const plan = planRestore(item, placementContext(ex), now);
+  if (plan.ok) ex.update(items).set(plan.patch).where(eq(items.id, id)).run();
+  return plan;
+}
+
+const receiptColumns = {
+  ...placedColumns,
+  washedAt: items.washedAt,
+  archivedReason: items.archivedReason,
+  archivedNote: items.archivedNote,
+  snoozedUntil: items.snoozedUntil,
+  updatedAt: items.updatedAt,
+};
+
+function receiptRows(ex: Executor, ids: readonly string[]) {
+  return ex
+    .select(receiptColumns)
+    .from(items)
+    .where(inArray(items.id, [...ids]))
+    .all();
+}
+
+/** Where some pieces were, exactly: hand it to `putBack` to undo what happened since. */
+export type PlacementReceipt = ReturnType<typeof receiptRows>;
+
+export function takeReceipt(ex: Executor, ids: readonly string[]): PlacementReceipt {
+  return ids.length > 0 ? receiptRows(ex, ids) : [];
+}
+
+export function putBack(ex: Executor, receipt: PlacementReceipt) {
+  for (const { id, ...columns } of receipt) {
+    ex.update(items).set(columns).where(eq(items.id, id)).run();
+  }
+}
+
+/** Declutter's Keep: out of the deck and the forgotten counts until then. */
+export function setSnoozedUntil(ex: Executor, id: string, until: Date | null) {
+  ex.update(items).set({ snoozedUntil: until }).where(eq(items.id, id)).run();
 }
 
 /** Long-press drag between zones of the same wardrobe. */

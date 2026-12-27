@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, IconButton, Text } from '@/components/ui';
+import { Button, IconButton, Text, useModalInset } from '@/components/ui';
 import type { ItemColor } from '@/db/schema';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -22,6 +22,8 @@ export type DetailsScreenProps = {
   submitLabel: string;
   submitting: boolean;
   onSubmit: (fields: DraftFields) => void;
+  /** Shown on a modal page rather than full screen. */
+  asModal?: boolean;
 };
 
 /**
@@ -38,9 +40,11 @@ export function DetailsScreen({
   submitLabel,
   submitting,
   onSubmit,
+  asModal = false,
 }: DetailsScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const modalTop = useModalInset();
   const scroll = useRef<ScrollView>(null);
   const [tried, setTried] = useState(false);
   const { brands, tags } = useVocabulary();
@@ -62,7 +66,10 @@ export function DetailsScreen({
       style={{ flex: 1, backgroundColor: colors.background }}
       behavior={Platform.OS === 'android' ? 'height' : undefined}
     >
-      <View className="h-11 flex-row items-center justify-between px-4" style={{ marginTop: insets.top + 4 }}>
+      <View
+        className="h-11 flex-row items-center justify-between px-4"
+        style={{ marginTop: asModal ? modalTop + 16 : insets.top + 4 }}
+      >
         <IconButton icon={leading.icon} accessibilityLabel={leading.label} onPress={leading.onPress} />
         <Text variant="title2" accessibilityRole="header">
           {title}

@@ -102,6 +102,21 @@ export async function fetchForecast(place: Place, now = new Date()): Promise<For
 }
 
 /**
+ * The part of a date range Open-Meteo has, or null for none of it. Its window
+ * is counted in UTC wherever the place is, and asking for one day past it
+ * fails the whole request — which the phone's own date does in the early
+ * hours, east of Greenwich.
+ */
+export function withinForecast(start: DayKey, end: DayKey, now: Date): { from: DayKey; to: DayKey } | null {
+  const utcToday = new Date(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const first = toDayKey(addDays(utcToday, -PAST_DAYS));
+  const last = toDayKey(addDays(utcToday, FORECAST_DAYS - 1));
+  const from = start < first ? first : start;
+  const to = end > last ? last : end;
+  return from > to ? null : { from, to };
+}
+
+/**
  * Daily forecast for a date range at any place (packing lists, phase 7).
  * Only the part within the forecast window comes back; a range wholly
  * beyond it resolves to an empty list.
@@ -111,15 +126,12 @@ export async function fetchDailyRange(
   longitude: number,
   start: DayKey,
   end: DayKey,
-  today = new Date(),
+  now = new Date(),
 ): Promise<DayForecast[]> {
-  const last = toDayKey(addDays(today, FORECAST_DAYS - 1));
-  const first = toDayKey(addDays(today, -PAST_DAYS));
-  const from = start < first ? first : start;
-  const to = end > last ? last : end;
-  if (from > to) return [];
+  const range = withinForecast(start, end, now);
+  if (!range) return [];
   const json = await getJson(
-    `${FORECAST_URL}?${coords(latitude, longitude)}&daily=${DAILY_FIELDS}&timezone=auto&start_date=${from}&end_date=${to}`,
+    `${FORECAST_URL}?${coords(latitude, longitude)}&daily=${DAILY_FIELDS}&timezone=auto&start_date=${range.from}&end_date=${range.to}`,
   );
   return parseDaily(json);
 }

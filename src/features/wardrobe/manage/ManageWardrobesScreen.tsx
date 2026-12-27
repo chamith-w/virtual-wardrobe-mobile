@@ -1,21 +1,22 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { router } from 'expo-router';
-import { GripVertical, Plus, Trash2, X } from 'lucide-react-native';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Plus, Trash2, X } from 'lucide-react-native';
+import { useRef, useState, type RefObject } from 'react';
 import { View } from 'react-native';
-import { Gesture, GestureDetector, ScrollView as GHScrollView } from 'react-native-gesture-handler';
-import Animated, {
-  useAnimatedReaction,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-  type SharedValue,
-} from 'react-native-reanimated';
+import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { scheduleOnRN } from 'react-native-worklets';
 
-import { AnimatedPressable, Button, Chip, IconButton, Sheet, Text, type SheetRef } from '@/components/ui';
+import {
+  AnimatedPressable,
+  Button,
+  Chip,
+  IconButton,
+  ReorderList,
+  Sheet,
+  Text,
+  type SheetRef,
+  useModalInset,
+} from '@/components/ui';
 import type { Wardrobe } from '@/db/schema';
 import { homeWardrobe, isStorageWardrobe } from '@/features/items/placement';
 import { KindPicker, NewWardrobeSheet } from '@/features/wardrobe/components/WardrobeSheets';
@@ -25,7 +26,6 @@ import { useActiveWardrobe, useWardrobeCounts } from '@/features/wardrobe/useWar
 import {
   deletionPlan,
   kindChangeProblem,
-  moveInList,
   renameProblem,
   WARDROBE_NAME_MAX,
   WARDROBE_PROBLEM_COPY,
@@ -33,154 +33,11 @@ import {
 } from '@/features/wardrobe/wardrobes';
 import { haptics } from '@/lib/haptics';
 import { toast } from '@/store/toast';
-import { useMotionReduced } from '@/theme/motion';
 import { useTheme, withAlpha } from '@/theme/ThemeProvider';
-import { durations, fontFamily, springs } from '@/theme/tokens';
-
-const ROW_H = 76;
+import { fontFamily } from '@/theme/tokens';
 
 const kindOf = (w: Pick<Wardrobe, 'icon'>): WardrobeKind => (isStorageWardrobe(w) ? 'storage' : 'wardrobe');
 const pieces = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
-
-// ---------------------------------------------------------------- reorder --
-
-function ReorderRow({
-  wardrobe,
-  index,
-  count,
-  isHome,
-  total,
-  order,
-  activeId,
-  onCommit,
-  onMove,
-  onPress,
-}: {
-  wardrobe: Wardrobe;
-  /** Position when first shown; afterwards `order` drives it. */
-  index: number;
-  count: number;
-  isHome: boolean;
-  total: number;
-  order: SharedValue<string[]>;
-  activeId: SharedValue<string>;
-  onCommit: (ids: string[]) => void;
-  onMove: (id: string, by: number) => void;
-  onPress: (wardrobe: Wardrobe) => void;
-}) {
-  const { colors, isDark } = useTheme();
-  const reduced = useMotionReduced();
-  const id = wardrobe.id;
-  const top = useSharedValue(index * ROW_H);
-  const startTop = useSharedValue(0);
-
-  // Another row moved past this one: glide to the new slot.
-  useAnimatedReaction(
-    () => order.get().indexOf(id),
-    (index, previous) => {
-      if (index === previous || activeId.get() === id || index < 0) return;
-      const to = index * ROW_H;
-      top.set(reduced ? withTiming(to, { duration: durations.reducedFade }) : withSpring(to, springs.gentle));
-    },
-  );
-
-  const pan = Gesture.Pan()
-    .minDistance(0)
-    .onStart(() => {
-      activeId.set(id);
-      startTop.set(top.get());
-      scheduleOnRN(haptics.press);
-    })
-    .onUpdate((e) => {
-      const y = Math.min(Math.max(startTop.get() + e.translationY, 0), (total - 1) * ROW_H);
-      top.set(y);
-      const list = order.get();
-      const from = list.indexOf(id);
-      const to = Math.round(y / ROW_H);
-      if (to !== from && from >= 0) {
-        const next = list.slice();
-        next.splice(from, 1);
-        next.splice(to, 0, id);
-        order.set(next);
-        scheduleOnRN(haptics.tap);
-      }
-    })
-    .onFinalize(() => {
-      if (activeId.get() !== id) return;
-      activeId.set('');
-      const to = order.get().indexOf(id) * ROW_H;
-      top.set(reduced ? withTiming(to, { duration: durations.reducedFade }) : withSpring(to, springs.bouncy));
-      scheduleOnRN(onCommit, order.get());
-    });
-
-  const style = useAnimatedStyle(() => {
-    const lifted = activeId.get() === id;
-    return {
-      zIndex: lifted ? 10 : 0,
-      shadowOpacity: withTiming(lifted ? (isDark ? 0.5 : 0.18) : 0, { duration: 160 }),
-      transform: [{ translateY: top.get() }, { scale: withSpring(lifted && !reduced ? 1.03 : 1, springs.snappy) }],
-    };
-  });
-
-  const kind = kindOf(wardrobe);
-  let role = 'Wardrobe';
-  if (kind === 'storage') role = 'Storage';
-  else if (isHome) role = 'Stored pieces come back here';
-  const caption = `${pieces(count)} · ${role}`;
-
-  return (
-    <Animated.View
-      style={[
-        {
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          height: ROW_H,
-          shadowColor: colors.shadow,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 8 },
-        },
-        style,
-      ]}
-    >
-      <View className="mb-2 flex-1 flex-row items-center rounded-md border border-line bg-surface pl-3">
-        <AnimatedPressable
-          accessibilityLabel={`${wardrobe.name}, ${caption}`}
-          accessibilityHint="Rename it, change its kind or delete it"
-          accessibilityActions={[
-            { name: 'moveUp', label: 'Move up' },
-            { name: 'moveDown', label: 'Move down' },
-          ]}
-          onAccessibilityAction={(e) => onMove(id, e.nativeEvent.actionName === 'moveUp' ? -1 : 1)}
-          onPress={() => onPress(wardrobe)}
-          scaleTo={0.98}
-          className="h-full flex-1 flex-row items-center gap-3.5"
-        >
-          <View className="h-[46px] w-[46px] items-center justify-center rounded-[16px] bg-surface-tinted">
-            <WardrobeIcon icon={wardrobe.icon} size={22} color={colors.ink} />
-          </View>
-          <View className="flex-1 gap-0.5">
-            <Text variant="body" weight="semibold" numberOfLines={1}>
-              {wardrobe.name}
-            </Text>
-            <Text variant="caption" numberOfLines={1}>
-              {caption}
-            </Text>
-          </View>
-        </AnimatedPressable>
-        <GestureDetector gesture={pan}>
-          <View
-            className="h-full w-12 items-center justify-center"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <GripVertical size={20} color={colors.faint} strokeWidth={1.9} />
-          </View>
-        </GestureDetector>
-      </View>
-    </Animated.View>
-  );
-}
 
 // ------------------------------------------------------------------- edit --
 
@@ -373,41 +230,13 @@ function EditWardrobeSheet({
 export function ManageWardrobesScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const modalTop = useModalInset();
   const { wardrobes, setActive } = useActiveWardrobe();
   const counts = useWardrobeCounts();
   const [editingId, setEditingId] = useState<string | null>(null);
   const editSheet = useRef<SheetRef>(null);
   const newSheet = useRef<SheetRef>(null);
   const [dragging, setDragging] = useState(false);
-
-  const ids = wardrobes.map((w) => w.id);
-  const key = ids.join('|');
-  const order = useSharedValue<string[]>(ids);
-  const activeId = useSharedValue('');
-  useEffect(() => {
-    order.set(key ? key.split('|') : []);
-  }, [key, order]);
-  useAnimatedReaction(
-    () => activeId.get() !== '',
-    (now, before) => {
-      if (now !== before) scheduleOnRN(setDragging, now);
-    },
-  );
-
-  const commit = (next: string[]) => {
-    if (next.join('|') === key) return;
-    reorderWardrobes(next);
-    haptics.dropSuccess();
-  };
-  const move = (id: string, by: number) => {
-    const from = ids.indexOf(id);
-    const to = from + by;
-    if (from < 0 || to < 0 || to >= ids.length) return;
-    const next = moveInList(ids, from, to);
-    order.set(next);
-    reorderWardrobes(next);
-    haptics.tap();
-  };
 
   const home = homeWardrobe(wardrobes);
   const editing = wardrobes.find((w) => w.id === editingId);
@@ -416,7 +245,7 @@ export function ManageWardrobesScreen() {
     <View className="flex-1 bg-background">
       <GHScrollView
         scrollEnabled={!dragging}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: insets.bottom + 32 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: modalTop + 20, paddingBottom: insets.bottom + 32 }}
       >
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
@@ -431,25 +260,29 @@ export function ManageWardrobesScreen() {
           Drag the handle to reorder. Tap a wardrobe to rename it, make it storage, or delete it.
         </Text>
 
-        <View className="mt-5" style={{ height: wardrobes.length * ROW_H }}>
-          {wardrobes.map((w, i) => (
-            <ReorderRow
-              key={w.id}
-              wardrobe={w}
-              index={i}
-              count={counts[w.id] ?? 0}
-              isHome={w.id === home?.id}
-              total={wardrobes.length}
-              order={order}
-              activeId={activeId}
-              onCommit={commit}
-              onMove={move}
-              onPress={(picked) => {
-                setEditingId(picked.id);
-                editSheet.current?.present();
-              }}
-            />
-          ))}
+        <View className="mt-5">
+          <ReorderList
+            rows={wardrobes.map((w) => {
+              const role = isStorageWardrobe(w)
+                ? 'Storage'
+                : w.id === home?.id
+                  ? 'Stored pieces come back here'
+                  : 'Wardrobe';
+              return {
+                id: w.id,
+                title: w.name,
+                caption: `${pieces(counts[w.id] ?? 0)} · ${role}`,
+                icon: <WardrobeIcon icon={w.icon} size={22} color={colors.ink} />,
+              };
+            })}
+            hint="Rename it, change its kind or delete it"
+            onReorder={reorderWardrobes}
+            onDraggingChange={setDragging}
+            onPress={(id) => {
+              setEditingId(id);
+              editSheet.current?.present();
+            }}
+          />
         </View>
 
         <AnimatedPressable

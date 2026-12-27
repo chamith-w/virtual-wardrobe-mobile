@@ -1,13 +1,15 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 
 import { db } from '@/db/client';
-import { wardrobes, zones } from '@/db/schema';
+import { items, wardrobes, zones } from '@/db/schema';
+import type { ZoneType } from '@/features/items/catalog';
 import { placedItemsIn, placementContext, writeBatch } from '@/features/items/mutations';
 import { planKindChange, planRehome, type BatchPlan } from '@/features/items/transitions';
 import { cleanName } from '@/lib/text';
 import { newId } from '@/lib/ids';
 
 import { sortOrders, WARDROBE_KIND_ICON, WARDROBE_NAME_MAX, type WardrobeKind, type WardrobePlan } from './wardrobes';
+import { nextSortOrder, planZoneDeletion, ZONE_NAME_MAX, zoneNameProblem } from './zones';
 
 /** Inserts a planned wardrobe and its zones; returns the new wardrobe's id. */
 export function createWardrobe(plan: WardrobePlan): string {
@@ -67,5 +69,68 @@ export function deleteWardrobe(id: string, targetId: string): BatchPlan {
     const plan = planRehome(placedItemsIn(tx, id), targetId, placementContext(tx), deletedAt);
     writeBatch(tx, plan);
     return plan;
+  });
+}
+
+// ------------------------------------------------------------------ zones --
+
+export function addZone(wardrobeId: string, type: ZoneType, raw: string): string | null {
+  const siblings = zonesOf(wardrobeId);
+  const name = cleanName(raw, ZONE_NAME_MAX);
+  if (!name || zoneNameProblem(name, null, siblings)) return null;
+  const id = newId();
+  db.insert(zones)
+    .values({ id, wardrobeId, type, name, sortOrder: nextSortOrder(siblings) })
+    .run();
+  return id;
+}
+
+export function renameZone(id: string, raw: string) {
+  const name = cleanName(raw, ZONE_NAME_MAX);
+  if (name) db.update(zones).set({ name }).where(eq(zones.id, id)).run();
+}
+
+export function reorderZones(ids: readonly string[]) {
+  db.transaction((tx) => {
+    for (const { id, sortOrder } of sortOrders(ids)) {
+      tx.update(zones).set({ sortOrder }).where(eq(zones.id, id)).run();
+    }
+  });
+}
+
+function zonesOf(wardrobeId: string) {
+  return db
+    .select({
+      id: zones.id,
+      wardrobeId: zones.wardrobeId,
+      type: zones.type,
+      sortOrder: zones.sortOrder,
+      name: zones.name,
+    })
+    .from(zones)
+    .where(and(eq(zones.wardrobeId, wardrobeId), isNull(zones.deletedAt)))
+    .all();
+}
+
+/**
+ * Soft-deletes a zone, moving everything in it (archived pieces too) to the
+ * wardrobe's next best zone. Returns how many pieces moved, or null if it's
+ * the last zone and has to stay.
+ */
+export function deleteZone(zone: { id: string; wardrobeId: string; type: ZoneType; sortOrder: number }): number | null {
+  const siblings = zonesOf(zone.wardrobeId);
+  return db.transaction((tx) => {
+    const pieces = tx
+      .select({ id: items.id, wardrobeId: items.wardrobeId, category: items.category })
+      .from(items)
+      .where(and(eq(items.zoneId, zone.id), isNull(items.deletedAt)))
+      .all();
+    const plan = planZoneDeletion(zone, siblings, pieces);
+    if (!plan) return null;
+    for (const { zoneId, itemIds } of plan) {
+      tx.update(items).set({ zoneId }).where(inArray(items.id, itemIds)).run();
+    }
+    tx.update(zones).set({ deletedAt: new Date() }).where(eq(zones.id, zone.id)).run();
+    return plan.reduce((n, g) => n + g.itemIds.length, 0);
   });
 }

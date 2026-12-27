@@ -56,6 +56,13 @@ export async function ensureNotificationPermission(): Promise<NotificationPermis
   return asked.canAskAgain ? 'denied' : 'blocked';
 }
 
+/** The current answer, without asking: "denied" also covers "never asked". */
+export async function notificationPermission(): Promise<NotificationPermission> {
+  const current = await Notifications.getPermissionsAsync();
+  if (isAllowed(current)) return 'granted';
+  return current.canAskAgain ? 'denied' : 'blocked';
+}
+
 export type LocalNotification = {
   title: string;
   body: string;

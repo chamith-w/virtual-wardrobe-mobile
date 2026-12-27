@@ -8,6 +8,9 @@ import type { SheetRef } from '@/components/ui';
 import type { Category } from '@/features/items/catalog';
 import { DetailsScreen } from '@/features/items/details/DetailsScreen';
 import { emptyDraft, type DraftFields, type ItemDraft } from '@/features/items/details/draft';
+import { saveWish } from '@/features/wishlist/data';
+import { emptyWish, type WishDraft, type WishFields } from '@/features/wishlist/draft';
+import { WishForm } from '@/features/wishlist/WishForm';
 import { toItemColors } from '@/lib/color-extract';
 import { haptics } from '@/lib/haptics';
 import { usePreferences } from '@/store/preferences';
@@ -35,17 +38,18 @@ function captionFor(engine: EngineId | null | undefined): string {
 /**
  * The "+" flow (docs/design/AddItem.dc.html): capture → magic cutout →
  * details → fly-in, looping through a batch of gallery photos. The route is a
- * native full-screen modal, so it hosts its own bottom-sheet provider.
+ * native full-screen modal, so it hosts its own bottom-sheet provider. Going to
+ * the wishlist, the details are the wish form and nothing is hung up.
  */
-export function AddFlow() {
+export function AddFlow({ to = 'wardrobe' }: { to?: 'wardrobe' | 'wishlist' }) {
   return (
     <BottomSheetModalProvider>
-      <Flow />
+      <Flow to={to} />
     </BottomSheetModalProvider>
   );
 }
 
-function Flow() {
+function Flow({ to }: { to: 'wardrobe' | 'wishlist' }) {
   const currency = usePreferences((s) => s.currency);
   const [state, dispatch] = useReducer(addFlow, initialAddState);
   const shot = state.step === 'cutout' || state.step === 'details' ? currentShot(state) : null;
@@ -54,6 +58,7 @@ function Flow() {
   const [engine, setEngine] = useState<EngineId | null | undefined>(undefined);
   const [keep, setKeep] = useState({ shotId: '', value: false });
   const [draft, setDraft] = useState<{ shotId: string; value: ItemDraft } | null>(null);
+  const [wish, setWish] = useState<{ shotId: string; value: WishDraft } | null>(null);
   const [suggested, setSuggested] = useState<Category | null>(null);
   const [saving, setSaving] = useState(false);
   const pickSheet = useRef<SheetRef>(null);
@@ -68,20 +73,20 @@ function Flow() {
   const done = processing.phase === 'done' ? processing : null;
   const keepOriginal = (keep.shotId === shotId && keep.value) || (done !== null && !done.cutout);
   const currentDraft = draft && draft.shotId === shotId ? draft.value : null;
+  const currentWish = wish && wish.shotId === shotId ? wish.value : null;
 
   const startDetails = (category: Category | null) => {
     if (!done) return;
-    setDraft({
-      shotId,
-      value: emptyDraft(currency, { category, colors: toItemColors(done.colors) }),
-    });
+    const seed = { category, colors: toItemColors(done.colors) };
+    if (to === 'wishlist') setWish({ shotId, value: emptyWish(currency, seed) });
+    else setDraft({ shotId, value: emptyDraft(currency, seed) });
     dispatch({ type: 'details' });
   };
 
   const onContinue = async () => {
     if (!done) return;
     // Back from details: keep what was typed.
-    if (currentDraft) {
+    if (currentDraft || currentWish) {
       dispatch({ type: 'details' });
       return;
     }
@@ -107,6 +112,24 @@ function Flow() {
       const piece = await saveNewPiece({ photo: done.photo, cutout: done.cutout, keepOriginal, fields });
       setDraft(null);
       dispatch({ type: 'saved', piece });
+    } catch {
+      haptics.warning();
+      toast('Couldn’t save it. Try again.', 'info');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onSaveWish = async (fields: WishFields) => {
+    if (!done || saving) return;
+    setSaving(true);
+    try {
+      await saveWish(null, fields, { photo: done.photo, cutout: done.cutout, keepOriginal });
+      haptics.itemAdded();
+      toast(`${fields.name} is on your wishlist`);
+      setWish(null);
+      if (remaining(state) > 0) dispatch({ type: 'wished' });
+      else router.back();
     } catch {
       haptics.warning();
       toast('Couldn’t save it. Try again.', 'info');
@@ -149,6 +172,22 @@ function Flow() {
         onDone={() => router.back()}
         onAddAnother={() => dispatch({ type: 'again' })}
         onViewWardrobe={() => viewInWardrobe(piece)}
+      />
+    );
+  }
+
+  if (state.step === 'details' && currentWish && done) {
+    return (
+      <WishForm
+        title="New wish"
+        leading={{ icon: ChevronLeft, label: 'Back to the cutout', onPress: () => dispatch({ type: 'back' }) }}
+        draft={currentWish}
+        onChange={(value) => setWish({ shotId, value })}
+        pictureUri={keepOriginal ? done.photo.uri : (done.cutout?.cutoutUri ?? done.photo.uri)}
+        detected={toItemColors(done.colors)}
+        submitLabel="Save to wishlist"
+        submitting={saving}
+        onSubmit={(fields) => void onSaveWish(fields)}
       />
     );
   }

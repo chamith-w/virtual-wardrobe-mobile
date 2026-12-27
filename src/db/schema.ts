@@ -118,6 +118,8 @@ export const items = sqliteTable(
     washedAt: integer('washed_at', { mode: 'timestamp_ms' }),
     archivedReason: text('archived_reason', { enum: ARCHIVE_REASONS }),
     archivedNote: text('archived_note'),
+    /** Declutter: "Keep" hides the piece from the deck and the forgotten counts until then. */
+    snoozedUntil: integer('snoozed_until', { mode: 'timestamp_ms' }),
     isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
 
     /** Cached from wear_logs; recomputed when logs change. */

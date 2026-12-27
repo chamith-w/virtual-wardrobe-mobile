@@ -7,7 +7,7 @@ import {
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
 import type { ReactNode, Ref } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,6 +26,7 @@ export type SheetProps = {
   children: ReactNode;
   /** Omit for content-sized sheets (the default). */
   snapPoints?: (string | number)[];
+  /** Scrolls its content; without `snapPoints` it fits what's inside, up to most of the screen. */
   scrollable?: boolean;
   onDismiss?: () => void;
   /**
@@ -33,11 +34,22 @@ export type SheetProps = {
    * other away until this one closes; 'push' stacks this one on top.
    */
   stackBehavior?: 'push' | 'switch' | 'replace';
+  /** While something is running that mustn't be walked away from: no swipe or tap outside closes it. */
+  locked?: boolean;
 };
+
+/** How much of the screen a scrolling, content-sized sheet can take. */
+const MAX_FIT = 0.82;
 
 function Backdrop(props: BottomSheetBackdropProps) {
   return (
     <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.42} pressBehavior="close" />
+  );
+}
+
+function LockedBackdrop(props: BottomSheetBackdropProps) {
+  return (
+    <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.42} pressBehavior="none" />
   );
 }
 
@@ -54,9 +66,11 @@ export function Sheet({
   scrollable = false,
   onDismiss,
   stackBehavior,
+  locked = false,
 }: SheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const reduced = useMotionReduced();
   const animationConfigs = useBottomSheetSpringConfigs({
     damping: 22,
@@ -66,7 +80,7 @@ export function Sheet({
     reduceMotion: reduced ? ReduceMotion.Always : ReduceMotion.System,
   });
 
-  const Body = scrollable ? BottomSheetScrollView : BottomSheetView;
+  const padding = { paddingHorizontal: layout.screenGutter, paddingTop: 4, paddingBottom: insets.bottom + 24 };
   const header =
     title || eyebrow ? (
       <View className="mb-4 gap-1.5">
@@ -80,18 +94,28 @@ export function Sheet({
       ref={ref}
       snapPoints={snapPoints}
       enableDynamicSizing={!snapPoints}
+      maxDynamicContentSize={scrollable ? windowHeight * MAX_FIT : undefined}
       animationConfigs={animationConfigs}
-      backdropComponent={Backdrop}
+      backdropComponent={locked ? LockedBackdrop : Backdrop}
+      enablePanDownToClose={!locked}
       onDismiss={onDismiss}
       stackBehavior={stackBehavior}
       backgroundStyle={{ backgroundColor: colors.surface, borderRadius: radii.lg }}
       handleIndicatorStyle={{ backgroundColor: colors.faint, width: 40, height: 5 }}
       accessible={false}
     >
-      <Body style={{ paddingHorizontal: layout.screenGutter, paddingTop: 4, paddingBottom: insets.bottom + 24 }}>
-        {header}
-        {children}
-      </Body>
+      {scrollable ? (
+        // On the content, not the frame, so a content-sized sheet counts it.
+        <BottomSheetScrollView contentContainerStyle={padding}>
+          {header}
+          {children}
+        </BottomSheetScrollView>
+      ) : (
+        <BottomSheetView style={padding}>
+          {header}
+          {children}
+        </BottomSheetView>
+      )}
     </BottomSheetModal>
   );
 }

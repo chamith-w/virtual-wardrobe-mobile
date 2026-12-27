@@ -1,8 +1,9 @@
-import { and, asc, count, eq, isNull, lt, or } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, ne } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
 import { db } from '@/db/client';
 import { items, wardrobes, zones } from '@/db/schema';
+import { isForgotten } from '@/features/declutter/queue';
 
 const notDeleted = isNull(items.deletedAt);
 
@@ -21,26 +22,24 @@ export function useStatusCounts() {
     lent: by.lent ?? 0,
     dryCleaner: by.dry_cleaner ?? 0,
     storage: by.storage ?? 0,
+    archived: by.archived ?? 0,
   };
 }
 
-/** Pieces not worn for `days`+ days (or never worn and older than that). */
-export function useForgottenCount(days = 90, now = new Date()) {
-  const cutoff = new Date(now.getTime() - days * 86_400_000);
+/** Pieces the declutter deck would deal: Today's "Forgotten" and the Me hub show the same number. */
+export function useForgottenCount(now: Date) {
   const { data } = useLiveQuery(
     db
-      .select({ n: count() })
+      .select({
+        status: items.status,
+        lastWornAt: items.lastWornAt,
+        createdAt: items.createdAt,
+        snoozedUntil: items.snoozedUntil,
+      })
       .from(items)
-      .where(
-        and(
-          notDeleted,
-          eq(items.status, 'in_wardrobe'),
-          or(lt(items.lastWornAt, cutoff), and(isNull(items.lastWornAt), lt(items.createdAt, cutoff))),
-        ),
-      ),
-    [cutoff.toDateString()],
+      .where(and(notDeleted, eq(items.status, 'in_wardrobe'))),
   );
-  return data[0]?.n ?? 0;
+  return data.filter((i) => isForgotten(i, now)).length;
 }
 
 export function useWardrobes() {
@@ -50,13 +49,13 @@ export function useWardrobes() {
   return data;
 }
 
-/** Zones of one wardrobe with their item counts. */
+/** Zones of one wardrobe with how many pieces are kept in each (archived ones don't count). */
 export function useZoneSummary(wardrobeId: string | undefined) {
   const { data } = useLiveQuery(
     db
       .select({ id: zones.id, name: zones.name, type: zones.type, n: count(items.id) })
       .from(zones)
-      .leftJoin(items, and(eq(items.zoneId, zones.id), notDeleted))
+      .leftJoin(items, and(eq(items.zoneId, zones.id), notDeleted, ne(items.status, 'archived')))
       .where(and(eq(zones.wardrobeId, wardrobeId ?? ''), isNull(zones.deletedAt)))
       .groupBy(zones.id)
       .orderBy(asc(zones.sortOrder)),

@@ -27,6 +27,8 @@ type PreferencesState = {
   autoLaundry: AutoLaundryOverrides;
   /** An evening nudge when tomorrow has nothing planned. */
   planReminder: boolean;
+  /** Reminders to ask for lent pieces back. Off pauses them all; each piece keeps its date. */
+  lendReminders: boolean;
   setTheme: (theme: ThemePreference) => void;
   setReduceMotion: (value: boolean) => void;
   setCurrency: (currency: string) => void;
@@ -35,6 +37,7 @@ type PreferencesState = {
   setAutoLaundry: (category: Category, wears: number | null) => void;
   resetAutoLaundry: () => void;
   setPlanReminder: (on: boolean) => void;
+  setLendReminders: (on: boolean) => void;
 };
 
 /**
@@ -59,6 +62,7 @@ export const usePreferences = create<PreferencesState>()(
       weatherPlace: null,
       autoLaundry: {},
       planReminder: false,
+      lendReminders: true,
       setTheme: (theme) => set({ theme }),
       setReduceMotion: (reduceMotion) => set({ reduceMotion }),
       setCurrency: (currency) => set({ currency }),
@@ -67,6 +71,7 @@ export const usePreferences = create<PreferencesState>()(
       setAutoLaundry: (category, wears) => set((s) => ({ autoLaundry: { ...s.autoLaundry, [category]: wears } })),
       resetAutoLaundry: () => set({ autoLaundry: {} }),
       setPlanReminder: (planReminder) => set({ planReminder }),
+      setLendReminders: (lendReminders) => set({ lendReminders }),
     }),
     {
       name: 'my-closet.preferences',

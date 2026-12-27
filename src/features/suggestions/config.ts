@@ -84,6 +84,8 @@ export const SUGGESTION_CONFIG = {
     minScore: 0.5,
     perRole: 2,
   },
+  /** "Goes with N pieces" (packing, wishlist): a colour pairing at least this good, in a shared season. */
+  pairs: { minHarmony: 0.75 },
   /** "Wear it again": a piece idle at least this long. */
   wearAgain: { minIdleDays: 30 },
 } as const;
