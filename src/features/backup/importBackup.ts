@@ -102,7 +102,7 @@ async function unpack(backup: PickedBackup, staging: Directory, onProgress: (sha
       to.create({ intermediates: true });
       const handle = to.open(FileMode.WriteOnly);
       try {
-        extractEntry(zip, entry, (bytes) => handle.writeBytes(bytes));
+        extractEntry(zip, entry, (bytes) => handle.writeBytesSync(bytes));
       } finally {
         handle.close();
       }

@@ -49,7 +49,7 @@ export async function removeBgCutout(photo: { uri: string; width: number; height
 
   const bytes = new Uint8Array(await response.arrayBuffer());
   const file = new File(Paths.cache, `removebg-${newId()}.png`);
-  file.write(bytes);
+  await file.write(bytes);
 
   // remove.bg reports the result size and where the subject was found in the upload.
   const width = header(response, 'X-Width') ?? 0;

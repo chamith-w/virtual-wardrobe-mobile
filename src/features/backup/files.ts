@@ -1,4 +1,7 @@
-/** File-handle plumbing for backups. */
+/**
+ * File-handle plumbing for backups. Zipping works in order, a chunk at a time,
+ * so it uses the `…Sync` methods; the plain ones return promises.
+ */
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 
 import { IMAGE_FOLDERS } from '@/lib/image-uris';
@@ -14,7 +17,7 @@ export function* chunksOf(file: File): Generator<Uint8Array> {
   try {
     let left = handle.size ?? 0;
     while (left > 0) {
-      const bytes = handle.readBytes(Math.min(CHUNK, left));
+      const bytes = handle.readBytesSync(Math.min(CHUNK, left));
       if (bytes.length === 0) return;
       left -= bytes.length;
       yield bytes;
@@ -30,7 +33,7 @@ export function openZip(file: File): ZipSource & { close: () => void } {
     size: handle.size ?? 0,
     read: (offset, length) => {
       handle.offset = offset;
-      return handle.readBytes(length);
+      return handle.readBytesSync(length);
     },
     close: () => handle.close(),
   };

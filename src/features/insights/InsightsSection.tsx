@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { View, type ViewInstance } from 'react-native';
 
 import { AnimatedPressable, Card, Cutout, EmptyState, GrowBar, Segmented, Skeleton, Text } from '@/components/ui';
 import { openItem } from '@/features/items/openItem';
@@ -106,7 +106,7 @@ function CategoryCard({ items }: { items: readonly InsightPiece[] }) {
 }
 
 function RankRow({ rank, item, browseIds, now }: { rank: number; item: InsightPiece; browseIds: string[]; now: Date }) {
-  const thumb = useRef<View>(null);
+  const thumb = useRef<ViewInstance>(null);
   const worn = item.lastWornAt ? `Last worn ${formatRelativeDay(item.lastWornAt, now).toLowerCase()}` : 'Not worn yet';
   const sub =
     item.price !== null && item.wearCount > 0
@@ -184,7 +184,7 @@ function WornRankCard({ items, now }: { items: readonly InsightPiece[]; now: Dat
 
 function CostPerWearCard({ picks, currency }: { picks: ValuePick<InsightPiece>[]; currency: string }) {
   const { colors } = useTheme();
-  const thumb = useRef<View>(null);
+  const thumb = useRef<ViewInstance>(null);
   const [best, ...rest] = picks;
   if (!best) return null;
   const money = (n: number) => formatMoney(n, currency);

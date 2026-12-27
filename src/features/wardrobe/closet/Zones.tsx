@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { View, type ViewInstance } from 'react-native';
 import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedReaction,
@@ -29,7 +29,7 @@ import { ClosetPiece } from './ClosetPiece';
 
 const AnimatedGHScrollView = Animated.createAnimatedComponent(GHScrollView);
 
-export type PressPiece = (item: ClosetItem, view: View | null) => void;
+export type PressPiece = (item: ClosetItem, view: ViewInstance | null) => void;
 
 type ZoneProps = {
   zone: Zone;

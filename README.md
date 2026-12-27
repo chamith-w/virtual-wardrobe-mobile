@@ -2,11 +2,11 @@
 
 A virtual wardrobe that behaves like a real one. Photograph your clothes, watch them hang themselves in a stylised closet, see what's worn, in the wash or lent out, plan outfits around the weather, and learn what you actually wear.
 
-Built with Expo SDK 57 (React Native 0.86), local-first with no account or backend. The design direction is "Editorial Boutique" (see `docs/DESIGN.md`).
+Built with Expo SDK 58 (React Native 0.88), local-first with no account or backend. The design direction is "Editorial Boutique" (see `docs/DESIGN.md`).
 
 ## Run it
 
-You need Node 20 or newer, **Xcode** (for iOS) and/or **Android Studio** (for Android). The app uses native modules (Skia, SQLite, camera…), so it runs in a **development build**, not Expo Go.
+You need Node 22.13 or newer, **Xcode** (for iOS) and/or **Android Studio** (for Android). The app uses native modules (Skia, SQLite, camera…), so it runs in a **development build**, not Expo Go.
 
 ```bash
 mv _claude .claude && mv _vscode .vscode   # one time: Claude Code commands + editor settings
@@ -32,7 +32,7 @@ Then:
 - `/phase 2` builds the next phase of `docs/SPEC.md`, runs the checks, updates `docs/PROGRESS.md` and stops for your review.
 - `/check` runs typecheck, lint and tests, and fixes whatever fails.
 
-`CLAUDE.md` holds the project conventions Claude follows. `AGENTS.md` holds Expo's own guidance for SDK 57.
+`CLAUDE.md` holds the project conventions Claude follows. `AGENTS.md` holds Expo's own guidance.
 
 ## Scripts
 

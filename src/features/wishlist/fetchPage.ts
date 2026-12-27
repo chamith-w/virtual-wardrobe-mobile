@@ -84,6 +84,6 @@ export async function downloadPicture(address: string): Promise<string> {
     tooBig: 'refuse',
   });
   const file = new File(Paths.cache, `wish-${newId()}`);
-  file.write(bytes);
+  await file.write(bytes);
   return file.uri;
 }

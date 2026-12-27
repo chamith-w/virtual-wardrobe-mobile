@@ -1,6 +1,6 @@
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useEffect, useRef, type RefObject } from 'react';
-import { View } from 'react-native';
+import { View, type ViewInstance } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -135,7 +135,7 @@ export function CalendarCard({
   today: DayKey;
   info: (day: DayKey) => DayInfo;
   hover: SharedValue<number>;
-  gridRef: RefObject<View | null>;
+  gridRef: RefObject<ViewInstance | null>;
   onSelect: (day: Date) => void;
   onPrev: () => void;
   onNext: () => void;

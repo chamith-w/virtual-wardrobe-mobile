@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react-native';
 import { useRef } from 'react';
-import { View } from 'react-native';
+import { View, type ViewInstance } from 'react-native';
 
 import { AnimatedPressable, Cutout, Text } from '@/components/ui';
 import type { LookItem } from '@/features/suggestions/useLookItems';
@@ -25,10 +25,10 @@ export function WearAgainCard({
   planned: boolean;
   plannedLabel: string;
   onTogglePlan: () => void;
-  onOpenItem: (from: View | null) => void;
+  onOpenItem: (from: ViewInstance | null) => void;
 }) {
   const { colors } = useTheme();
-  const tile = useRef<View>(null);
+  const tile = useRef<ViewInstance>(null);
   return (
     <View className="flex-row gap-3.5 rounded-lg border border-line bg-surface p-3" accessibilityLabel="Wear it again">
       <AnimatedPressable

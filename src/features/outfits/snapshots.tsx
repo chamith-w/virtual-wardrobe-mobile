@@ -57,7 +57,7 @@ async function renderSnapshot(outfitId: string): Promise<string | null> {
     const image = await drawAsImage(<OutfitScene pieces={pieces} frame={frame} width={width} />, { width, height });
     if (!image) return null;
     const file = new File(dir, `${outfitId}-${Date.now().toString(36)}.png`);
-    file.write(image.encodeToBytes(ImageFormat.PNG));
+    await file.write(image.encodeToBytes(ImageFormat.PNG));
     uri = file.uri;
   }
 

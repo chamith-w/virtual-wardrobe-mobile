@@ -1,6 +1,5 @@
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
-import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { router, useNavigation } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { useEffect, useReducer, useRef, useState } from 'react';
 
@@ -13,11 +12,12 @@ import { emptyWish, type WishDraft, type WishFields } from '@/features/wishlist/
 import { WishForm } from '@/features/wishlist/WishForm';
 import { toItemColors } from '@/lib/color-extract';
 import { haptics } from '@/lib/haptics';
+import { screenStatusBar } from '@/lib/status-bar';
 import { usePreferences } from '@/store/preferences';
 import { useSession } from '@/store/session';
 import { toast } from '@/store/toast';
 import { useWardrobeView } from '@/store/wardrobeView';
-import { SchemeScope } from '@/theme/ThemeProvider';
+import { SchemeScope, useTheme } from '@/theme/ThemeProvider';
 
 import { CaptureView } from './capture/CaptureView';
 import { classifyGarment, isConfident } from './classify';
@@ -68,6 +68,14 @@ function Flow({ to }: { to: 'wardrobe' | 'wishlist' }) {
       .then((s) => setEngine(s.engine))
       .catch(() => setEngine(null));
   }, []);
+
+  // The camera step is dark in both themes, so its status bar is always light.
+  const navigation = useNavigation();
+  const { isDark } = useTheme();
+  const lightBar = isDark || state.step === 'capture';
+  useEffect(() => {
+    navigation.setOptions(screenStatusBar(lightBar ? 'light' : 'dark'));
+  }, [navigation, lightBar]);
 
   const shotId = shot?.id ?? '';
   const done = processing.phase === 'done' ? processing : null;
@@ -149,7 +157,6 @@ function Flow({ to }: { to: 'wardrobe' | 'wishlist' }) {
   if (state.step === 'capture') {
     return (
       <SchemeScope scheme="dark">
-        <StatusBar style="light" />
         <CaptureView
           caption={captionFor(engine)}
           onCaptured={(shots) => dispatch({ type: 'captured', shots })}

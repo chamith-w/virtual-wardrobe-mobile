@@ -2,7 +2,7 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { router } from 'expo-router';
 import { Shuffle, Undo2, X } from 'lucide-react-native';
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { BackHandler, useWindowDimensions, View } from 'react-native';
+import { BackHandler, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -298,8 +298,8 @@ function Builder({ saved, preload }: { saved: SavedOutfit | null; preload: strin
 
   // --------------------------------------------------- drag from the tray --
 
-  const rootRef = useRef<View>(null);
-  const boardRef = useRef<View>(null);
+  const rootRef = useRef<ViewInstance>(null);
+  const boardRef = useRef<ViewInstance>(null);
   const boardRectJs = useRef<Rect | null>(null);
   const draggingRef = useRef<string | null>(null);
   const [ghost, setGhost] = useState<BuilderItem | null>(null);

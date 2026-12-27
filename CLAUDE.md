@@ -11,7 +11,7 @@ A local-first virtual wardrobe for iOS and Android: photograph clothes, get back
 - **Interactive prototypes (layout, copy, motion values):** `docs/design/*.dc.html`
 - **Phase tracker, decisions, open questions:** `docs/PROGRESS.md`
 
-Stack: Expo SDK 57 · React Native 0.86 · React 19.2 (React Compiler on) · TypeScript 6 strict · Expo Router (routes in `src/app`) · NativeWind 4 · Reanimated 4 + Gesture Handler · Skia · expo-sqlite + Drizzle (live queries) · Zustand · FlashList 2 · @gorhom/bottom-sheet · lucide-react-native · victory-native.
+Stack: Expo SDK 58 · React Native 0.88 · React 19.3 (React Compiler on) · TypeScript 6 strict · Expo Router (routes in `src/app`) · NativeWind 4 · Reanimated 4 + Gesture Handler 3 · Skia · expo-sqlite + Drizzle (live queries) · Zustand · FlashList 2 · @gorhom/bottom-sheet · lucide-react-native · victory-native.
 
 ## How we work
 
@@ -87,11 +87,15 @@ docs/                    spec, design notes, prototypes, progress log
 - Jest tests sit next to their source as `*.test.ts`. Contrast is unit-tested in `src/theme/tokens.test.ts`; add pairs when you add colour tokens.
 - Done means `npm run check` passes.
 
-## SDK 57 gotchas (found during setup)
+## SDK 58 gotchas
 
 - Routes live in `src/app/`, not `app/`.
-- JS tabs: `import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs'` (the `Tabs` export from `expo-router` is deprecated). Expo Router vendors React Navigation, so there is no `@react-navigation/*` dependency.
-- `expo-file-system` uses the object API (`File`, `Directory`, `Paths`); `copy()` is async. The old function API lives at `expo-file-system/legacy`.
+- JS tabs: `import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs'` (the `Tabs` export from `expo-router` is deprecated). Expo Router vendors React Navigation, so there is no `@react-navigation/*` dependency. A custom tab bar gets `{ state, descriptors, emitter, navigateToTab }`.
+- Refs are typed with the instance types: `useRef<ViewInstance>(null)` and `ScrollViewInstance` from `react-native`, not `View` / `ScrollView`.
+- `Appearance.setColorScheme('auto')` follows the system (it was `'unspecified'`).
+- Gestures use the `Gesture.*` builders. Gesture Handler 3's new hook gestures can't be combined with them, and bottom-sheet and victory-native use builders too, so don't mix the two.
+- Stay on `victory-native` 42: version 43 needs a different Skia package from the one Expo ships.
+- `expo-file-system` uses the object API (`File`, `Directory`, `Paths`); `copy()` is async, and since SDK 58 so are `File.write()`, `FileHandle.readBytes()` and `writeBytes()`. TypeScript doesn't flag a missing `await` on them, so check by eye, or use the `…Sync` versions. `create()`, `delete()` and `list()` are still sync. The old function API lives at `expo-file-system/legacy`.
 - TypeScript 6 no longer auto-includes `@types/*`. `tsconfig.json` lists `"types": ["node", "jest"]`.
 - NativeWind 4.2 with Tailwind 3.4 (NativeWind 5 is still a release candidate). `tailwind.config.ts` imports `src/theme/tokens.ts`.
 - Import Google fonts per weight (`@expo-google-fonts/fraunces/500Medium`), or every weight ends up in the bundle.

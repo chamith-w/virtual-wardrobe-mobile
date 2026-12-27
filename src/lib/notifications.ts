@@ -4,6 +4,7 @@
  * plugins/withoutPushEntitlement.js strips the push capability on iOS.
  */
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
@@ -29,7 +30,7 @@ function ensureChannel(): Promise<unknown> {
   channelReady ??= Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Reminders',
     description: 'Lent pieces to ask back for, and evenings to plan tomorrow',
-    importance: Notifications.AndroidImportance.DEFAULT,
+    importance: AndroidImportance.DEFAULT,
   }).catch(() => null);
   return channelReady;
 }
@@ -37,7 +38,7 @@ function ensureChannel(): Promise<unknown> {
 export type NotificationPermission = 'granted' | 'denied' | 'blocked';
 
 function isAllowed(status: Notifications.NotificationPermissionsStatus): boolean {
-  return status.granted || status.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
+  return status.granted || status.ios?.status === IosAuthorizationStatus.PROVISIONAL;
 }
 
 /**

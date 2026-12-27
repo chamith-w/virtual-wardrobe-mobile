@@ -12,7 +12,7 @@ jest.mock('expo-file-system', () => ({
     constructor(dir: string, name: string) {
       this.uri = dir + name;
     }
-    write(bytes: Uint8Array) {
+    async write(bytes: Uint8Array) {
       written.push(bytes);
     }
   },

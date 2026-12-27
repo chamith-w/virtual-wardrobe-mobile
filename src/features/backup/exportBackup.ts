@@ -36,7 +36,7 @@ export async function createBackup(onProgress: (share: number) => void, now = ne
   out.create();
   const handle = out.open(FileMode.WriteOnly);
   try {
-    const zip = createZipWriter((bytes) => handle.writeBytes(bytes));
+    const zip = createZipWriter((bytes) => handle.writeBytesSync(bytes));
     const manifest = buildManifest({
       appVersion: Constants.expoConfig?.version ?? '1.0.0',
       schemaVersion: SCHEMA_VERSION,

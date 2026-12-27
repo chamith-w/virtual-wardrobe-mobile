@@ -1,6 +1,6 @@
 import { Layers, Shuffle } from 'lucide-react-native';
 import { useEffect, useState, type Ref } from 'react';
-import { View, type AccessibilityActionEvent } from 'react-native';
+import { View, type AccessibilityActionEvent, type ViewInstance } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -67,7 +67,7 @@ function popTilt(id: string): number {
 }
 
 export type BoardProps = {
-  ref?: Ref<View>;
+  ref?: Ref<ViewInstance>;
   width: number;
   pieces: readonly BoardPiece[];
   /** Art per piece (the full cutout, or its thumbnail while that loads). */

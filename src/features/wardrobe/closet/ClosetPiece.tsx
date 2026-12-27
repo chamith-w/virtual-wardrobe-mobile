@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 
@@ -23,7 +23,7 @@ export type ClosetPieceProps = {
   /** Doesn't match the current search or filters: fades and greys out. */
   dimmed: boolean;
   /** `view` is the cutout's box, measured for the detail transition. */
-  onPress: (item: ClosetItem, view: View | null) => void;
+  onPress: (item: ClosetItem, view: ViewInstance | null) => void;
   /** Drawn in the empty spot when the piece is out (dashed outline). */
   outArt?: ReactNode;
   /** Where the status tag sits, from the top of the slot. */
@@ -73,7 +73,7 @@ export function ClosetPiece({
 }: ClosetPieceProps) {
   const reduced = useMotionReduced();
   const { draggingId } = useClosetDrag();
-  const box = useRef<View>(null);
+  const box = useRef<ViewInstance>(null);
   const hidden = useHiddenForHero(item.id);
   const out = isOut(item.status);
   const drag = useLongPressDrag({ id: item.id, name: item.name, thumbUri: item.thumbUri, zoneId, width, height }, !out);

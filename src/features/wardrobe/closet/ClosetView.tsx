@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ScrollView as RNScrollView, View } from 'react-native';
+import { ScrollView as RNScrollView, View, type ViewInstance } from 'react-native';
 import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import Animated, {
   interpolate,
@@ -92,7 +92,7 @@ export function ClosetView({ header, pieces, zones, matchIds, loaded, empty, rev
 
   // Where the tapped piece sits, so its detail can fly back into the spot.
   const pieceRect = useRef<Rect | null>(null);
-  const openPiece = (item: ClosetItem, view: View | null) => {
+  const openPiece = (item: ClosetItem, view: ViewInstance | null) => {
     pieceRect.current = null;
     measureRect(view).then((rect) => {
       pieceRect.current = rect;
@@ -101,7 +101,7 @@ export function ClosetView({ header, pieces, zones, matchIds, loaded, empty, rev
     sheetRef.current?.present();
   };
 
-  const openDetails = async (item: ClosetItem, sheetThumb: View | null) => {
+  const openDetails = async (item: ClosetItem, sheetThumb: ViewInstance | null) => {
     await openItem(item, { from: sheetThumb, back: pieceRect.current, browseIds });
     sheetRef.current?.dismiss();
   };
